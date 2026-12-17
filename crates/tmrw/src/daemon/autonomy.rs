@@ -482,6 +482,7 @@ impl Executor {
                 let _ = file.set_stop(&key(&root), None);
             }
             for root in self.pilots.roots() {
+                self.keep_learned(&root);
                 if modes.asked(&key(&root)) && !self.pilots.waits_for_quota(&root) {
                     let _ = file.set_go(&key(&root), false);
                 }
@@ -1876,6 +1877,14 @@ impl Executor {
         Ok(())
     }
 
+    /// The id of the item `pr` belongs to, when the tracked backlog names it.
+    fn origin_of(pr: &TaskNode) -> Option<&str> {
+        pr.ticket
+            .as_deref()
+            .and_then(super::pilot::tracked_item)
+            .map(|(_, id)| id)
+    }
+
     fn merge(&mut self, pr: &TaskNode, session: &str) -> Result<(), tmrw_store::Error> {
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
         if let Some(branch) = self.worktree_lost(pr) {
@@ -1895,6 +1904,7 @@ impl Executor {
             &root,
             Self::pr_title(pr).as_deref(),
             Self::pr_body(pr).as_deref(),
+            Self::origin_of(pr),
         );
         if let Err(reason) = &merged
             && pr.worktree.is_some()
@@ -2170,6 +2180,7 @@ impl Executor {
             &self.delivery_root(pr),
             Self::pr_title(pr).as_deref(),
             Self::pr_body(pr).as_deref(),
+            Self::origin_of(pr),
         ))
     }
 
@@ -2911,6 +2922,18 @@ impl Executor {
         self.record_notice(root, json!({ "notice": reason, "stop": true }));
     }
 
+    /// On Autopilot, keeps the skills proposed that are safe to keep, and says so with a notice
+    /// that offers to undo.
+    fn keep_learned(&self, root: &Path) {
+        if super::level::in_force(root) != tmrw_config::Level::Autopilot {
+            return;
+        }
+        for name in crate::skills_proposed::keep_safe(root) {
+            let notice = tmrw_web_types::Phrase::new("daemon.skill_kept").with(&name);
+            self.record_notice(root, json!({"notice": String::from(notice), "undo_skill": name}));
+        }
+    }
+
     /// Puts away the notices of a stop of the pilot of `root` that still wait: its cause is gone.
     fn settle_stop_notices(&self, root: &Path) {
         let Ok(journal) = Journal::open(&self.journal) else {
@@ -3058,6 +3081,7 @@ impl Executor {
             "gh",
             Self::pr_title(pr).as_deref(),
             Self::pr_body(pr).as_deref(),
+            Self::origin_of(pr),
         )
         .unwrap_or_default();
         if let Some(ticket) = pr.ticket.as_deref() {
@@ -7012,7 +7036,7 @@ mod tests {
         git(&root, &["commit", "-qam", "main moved"]);
 
         // Validated: the first step merges, the item is not done while the second is not merged.
-        review::merge(&first_tree, &root, Some("k7m2: api"), None).unwrap();
+        review::merge(&first_tree, &root, Some("k7m2: api"), None, None).unwrap();
         graph.finish(first, true, run(first, "merged")).unwrap();
         for left in merged_leftovers(&graph, graph.node(first).unwrap()) {
             review::discard(
@@ -7028,7 +7052,7 @@ mod tests {
         );
 
         // The second step conflicts: no merge, its node never finishes, the item is never done.
-        assert!(review::merge(&second_tree, &root, Some("k7m2: front"), None).is_err());
+        assert!(review::merge(&second_tree, &root, Some("k7m2: front"), None, None).is_err());
         graph.wait_for_decision(second).unwrap();
         assert!(merged_through(&graph, |_| true).is_empty());
         assert_eq!(
@@ -7043,7 +7067,7 @@ mod tests {
             &["merge", "-q", "-X", "theirs", "main", "-m", "settle"],
         );
         std::fs::write(second_tree.join("app.ts"), "front\n").unwrap();
-        review::merge(&second_tree, &root, Some("k7m2: front"), None).unwrap();
+        review::merge(&second_tree, &root, Some("k7m2: front"), None, None).unwrap();
         graph.finish(second, true, run(second, "merged")).unwrap();
         assert_eq!(merged_through(&graph, |_| true), [ticket.to_owned()]);
         let main = git(&root, &["ls-tree", "--name-only", "main"]);

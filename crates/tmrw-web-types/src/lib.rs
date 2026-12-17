@@ -815,6 +815,10 @@ pub struct ProposedSkill {
     pub project: String,
     pub name: String,
     pub description: String,
+    /// The id of the ticket it was learned on.
+    pub origin: Option<String>,
+    /// The title of that ticket.
+    pub origin_title: Option<String>,
 }
 
 /// One step of an item: a PR node the pilot planned for it.

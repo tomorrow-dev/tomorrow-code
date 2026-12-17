@@ -916,7 +916,11 @@ fn run_git(dir: &Path, args: &[&str]) -> Result<String, String> {
 /// What the sessions of an item leave to show for it (the capture of its result, the lessons
 /// proposed) is committed here, once the proofs are green: committed earlier, it would sit in the
 /// diff the proofs look at (`git diff --name-only`).
-fn commit_artifacts(worktree: &Path) {
+/// `origin` is the id of the item they were learned on: each proposed skill records it.
+fn commit_artifacts(worktree: &Path, origin: Option<&str>) {
+    if let Some(origin) = origin {
+        crate::skills_proposed::mark_origin(worktree, origin);
+    }
     let present: Vec<&str> = [".tmrw/proofs", ".tmrw/skills-proposed"]
         .into_iter()
         .filter(|path| worktree.join(path).exists())
@@ -959,9 +963,14 @@ fn commit_pending(worktree: &Path, title: Option<&str>) {
     }
 }
 
-fn merge_locally(worktree: &Path, root: &Path, title: Option<&str>) -> Result<String, String> {
+fn merge_locally(
+    worktree: &Path,
+    root: &Path,
+    title: Option<&str>,
+    origin: Option<&str>,
+) -> Result<String, String> {
     commit_pending(worktree, title);
-    commit_artifacts(worktree);
+    commit_artifacts(worktree, origin);
     if checkout_of(root).is_none() {
         return Err(format!("{OFF_BRANCH}{}", off_branch_cause(root)));
     }
@@ -1017,15 +1026,16 @@ pub(super) fn merge(
     root: &Path,
     title: Option<&str>,
     body: Option<&str>,
+    origin: Option<&str>,
 ) -> Result<String, String> {
     if !worktree.is_dir() {
         return Err(format!("{WORKTREE_MISSING}: {}", worktree.display()));
     }
     if !crate::projects::ready::has_origin(worktree) {
-        return merge_locally(worktree, root, title);
+        return merge_locally(worktree, root, title, origin);
     }
     commit_pending(worktree, title);
-    let url = publish(worktree, "gh", title, body)?;
+    let url = publish(worktree, "gh", title, body, origin)?;
     let output = Command::new("gh")
         .args(["pr", "merge", "--squash", "--delete-branch"])
         .current_dir(worktree)
@@ -1119,8 +1129,9 @@ pub(super) fn publish(
     gh: &str,
     title: Option<&str>,
     body: Option<&str>,
+    origin: Option<&str>,
 ) -> Result<String, String> {
-    commit_artifacts(worktree);
+    commit_artifacts(worktree, origin);
     git(worktree, &["push", "--quiet", "-u", "origin", "HEAD"])
         .ok_or("the branch did not push to origin")?;
     let existing = Command::new(gh)
@@ -1470,7 +1481,7 @@ mod tests {
         run(dir.path(), &["commit", "-q", "-m", "work"]);
         let names = || git(dir.path(), &["diff", "--name-only", "HEAD~1...HEAD"]).unwrap();
         assert_eq!(names(), "a.txt\n");
-        commit_artifacts(dir.path());
+        commit_artifacts(dir.path(), None);
         let committed = git(dir.path(), &["show", "--name-only", "--format=", "HEAD"]).unwrap();
         assert_eq!(committed, ".tmrw/proofs/x/result.md\n");
     }
@@ -1521,7 +1532,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (root, worktree) = local_step(dir.path(), "ab12-item-7");
         std::fs::write(worktree.join("feature.ts"), "export {}\n").unwrap();
-        merge(&worktree, &root, Some("ab12: feature"), None).unwrap();
+        merge(&worktree, &root, Some("ab12: feature"), None, None).unwrap();
         let delivered = git(&root, &["show", "--name-only", "--format=", "main"]).unwrap();
         assert_eq!(delivered, "feature.ts\n");
         discard(&worktree, &root, "ab12-item-7");
@@ -1579,10 +1590,10 @@ mod tests {
         run(&root, &["commit", "-q", "-m", "readme"]);
         std::fs::write(root.join("README.md"), "edited by hand\n").unwrap();
         std::fs::write(worktree.join("feature.ts"), "export {}\n").unwrap();
-        let reason = merge(&worktree, &root, Some("ab12: feature"), None).unwrap_err();
+        let reason = merge(&worktree, &root, Some("ab12: feature"), None, None).unwrap_err();
         assert_eq!(dirty_files(&reason), vec!["README.md".to_owned()]);
         settle_dirty_base(&root, false, 8).unwrap();
-        merge(&worktree, &root, Some("ab12: feature"), None).unwrap();
+        merge(&worktree, &root, Some("ab12: feature"), None, None).unwrap();
         let stash = git(&root, &["stash", "list"]).unwrap();
         assert!(
             stash.contains("put aside before delivering node 8"),
@@ -1597,7 +1608,7 @@ mod tests {
         std::fs::create_dir_all(worktree.join(".tmrw/proofs/ab12")).unwrap();
         std::fs::write(worktree.join(".tmrw/proofs/ab12/result.md"), "ok").unwrap();
         let before = git(&root, &["rev-parse", "main"]).unwrap();
-        assert!(merge(&worktree, &root, Some("ab12: feature"), None).is_err());
+        assert!(merge(&worktree, &root, Some("ab12: feature"), None, None).is_err());
         assert_eq!(git(&root, &["rev-parse", "main"]).unwrap(), before);
     }
 
@@ -1658,11 +1669,11 @@ mod tests {
         run(&work, &["commit", "-q", "--allow-empty", "-m", "change"]);
 
         // `true` stands for a `gh` that finds the pull request of the branch.
-        publish(&work, "true", None, None).unwrap();
+        publish(&work, "true", None, None, None).unwrap();
         let origin = dir.path().join("origin");
         assert!(git(&origin, &["rev-parse", "--verify", "pr/7"]).is_some());
         // `false` stands for a `gh` that finds none and cannot open one.
-        assert!(publish(&work, "false", None, None).is_err());
+        assert!(publish(&work, "false", None, None, None).is_err());
     }
 
     #[test]

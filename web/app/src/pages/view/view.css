@@ -1384,3 +1384,9 @@
     margin-left: auto;
   }
 }
+.pg-view .hm-learned-h {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--muted);
+}

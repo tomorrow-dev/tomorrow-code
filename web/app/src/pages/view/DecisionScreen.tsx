@@ -347,10 +347,13 @@ export default function DecisionScreen() {
   const canBack = () => applied() === null && (mode() === "other" || (reviewing() && index() > 0));
   const projectLine = () => {
     const w = entry();
-    const p = w ? (w.kind === "decision" ? w.d.project : w.i.project) : current()?.project;
+    const p = w ? projectOf(w) : current()?.project;
     return p ? p.split("/").pop() : t("drawer.all_projects");
   };
-  const titleOf = (w: Waiting) => (w.kind === "decision" ? decisionTitle(w.d) : w.i.title);
+  const projectOf = (w: Waiting) =>
+    w.kind === "decision" ? w.d.project : w.kind === "item" ? w.i.project : w.s.project;
+  const titleOf = (w: Waiting) =>
+    w.kind === "decision" ? decisionTitle(w.d) : w.kind === "item" ? w.i.title : w.s.name;
   /** « Open »: the entry is settled on its own page once the walk is applied; the walk goes on. */
   const openLater = (w: Waiting) => {
     setOpened([...opened(), w]);
@@ -364,7 +367,9 @@ export default function DecisionScreen() {
   const openNow = (w: Waiting) => {
     close();
     if (w.kind === "decision") setOpenDecision(w.d.id);
-    else navigate(`/work?item=${encodeURIComponent(w.i.id)}`, { project: w.i.project });
+    else if (w.kind === "item")
+      navigate(`/work?item=${encodeURIComponent(w.i.id)}`, { project: w.i.project });
+    else navigate("/work?v=board", { project: w.s.project });
   };
   const ready = () => loadState() === "ready";
   /** The title of the screen: the question of a framing on screen, whole, which its answers then do not repeat. */

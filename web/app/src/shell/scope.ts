@@ -5,6 +5,7 @@ import type { BacklogItem } from "../gen/BacklogItem";
 import type { Decision } from "../gen/Decision";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
+import type { ProposedSkill } from "../gen/ProposedSkill";
 import type { Session } from "../gen/Session";
 import { getJson } from "../net";
 import { backlogStamp, loadColumn } from "../pages/backlog/backlog";
@@ -84,35 +85,43 @@ export const underWay = (s: Session): boolean => s.state === "working" || s.runn
  * to validate, and the work that stopped (« Bloqué », a merge taken back) for them to relaunch. With the inbox, what
  * « N décisions t'attendent » counts everywhere (home, menu, Work, the bell), as the item's sheet says « À toi ».
  */
-const reviews = createRoot(() => {
+const reviewed = createRoot(() => {
   const [tested] = createResource(
     () =>
       location.pathname !== "/pair" && state.projects.length > 0 && { p: scopedProject(), v: backlogStamp() },
-    async (k: { p: string }): Promise<BacklogItem[]> => {
+    async (k: { p: string }): Promise<{ items: BacklogItem[]; skills: ProposedSkill[] }> => {
       // A blocked item stays in the column of the work under way.
       const pages = await Promise.all([loadColumn(k.p, "test"), loadColumn(k.p, "doing")]);
-      return pages.flatMap((page) => (page && page !== "error" ? page.items : []));
+      const read = pages.flatMap((page) => (page && page !== "error" ? [page] : []));
+      return { items: read.flatMap((page) => page.items), skills: read[0]?.skills ?? [] };
     },
-    { initialValue: [] },
+    { initialValue: { items: [], skills: [] } },
   );
-  return createMemo(() => {
+  const learned = createMemo(() => (tested()?.skills ?? []).filter((s) => inScope(s.project)));
+  const reviews = createMemo(() => {
     const asked = new Set(
       state.decisions.filter(asksYou).map((d) => `${d.project ?? ""}#${itemOfTicket(d.ticket) ?? ""}`),
     );
-    return (tested() ?? []).filter(
+    return (tested()?.items ?? []).filter(
       (i) =>
         inScope(i.project) &&
         (itemGroup(i) === "review" || stoppedForYou(i)) &&
         !asked.has(`${i.project}#${i.id}`),
     );
   });
+  return { reviews, learned };
 });
+const reviews = reviewed.reviews;
 
 /** The items to validate or to relaunch that no question of the inbox brings, in scope. */
 export const toReview = reviews;
 
+/** The skills the agent proposed at the end of an item, in scope: « Ce que l'agent a appris ». */
+export const learned = reviewed.learned;
+
 /** What waits for the person, in scope: the decisions that ask them, then the items to review or relaunch. */
-export type Waiting = { kind: "decision"; d: Decision } | { kind: "item"; i: BacklogItem };
+export type Walked = { kind: "decision"; d: Decision } | { kind: "item"; i: BacklogItem };
+export type Waiting = Walked | { kind: "skill"; s: ProposedSkill };
 
 const counts = createRoot(() => {
   const waitingForYou = createMemo<Waiting[]>(() => [
@@ -120,6 +129,7 @@ const counts = createRoot(() => {
       .filter((d) => asksYou(d) && inScope(d.project))
       .map((d): Waiting => ({ kind: "decision", d })),
     ...reviews().map((i): Waiting => ({ kind: "item", i })),
+    ...learned().map((s): Waiting => ({ kind: "skill", s })),
   ]);
   return {
     waitingForYou,

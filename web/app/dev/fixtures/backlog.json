@@ -270,7 +270,9 @@
     {
       "project": "tomorrow-code",
       "name": "release-checks",
-      "description": "Run the release checks in the right order"
+      "description": "Run the release checks in the right order",
+      "origin": "k7m2",
+      "origin_title": "Page de paiement"
     }
   ],
   "views": []

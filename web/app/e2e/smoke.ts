@@ -72,6 +72,16 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
     if (stats.rows > 15) throw new Error(`l'accueil affiche ${stats.rows} lignes (max 15)`);
     if (stats.nodes > 1200) throw new Error(`${stats.nodes} nœuds DOM sur l'accueil (max 1200)`);
   }
+  // A skill the agent proposed waits in « À toi », on the home and on Work, with the ticket it was learned on.
+  for (const path of ["/", "/work?v=board"]) {
+    await navigate(path);
+    await until("document.querySelector('.hm-learned .wk-skill')");
+    const learned = String(
+      await evaluate("document.querySelector('.hm-learned .wk-skill')?.textContent ?? ''"),
+    );
+    if (!learned.includes("release-checks") || !/appris sur|learned on/.test(learned))
+      throw new Error(`« Ce que l'agent a appris » sur ${path} dit « ${learned} »`);
+  }
   // « À toi » counts the same everywhere: the rail, and the block of Work (decisions with no ticket included).
   await navigate("/");
   await until("document.querySelector('.nav .count')?.textContent");

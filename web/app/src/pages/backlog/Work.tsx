@@ -18,12 +18,11 @@ import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
 import type { Command } from "../../gen/Command";
-import type { ProposedSkill } from "../../gen/ProposedSkill";
 import { type Key, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { navigate, param, project, setProject } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { inScope, scopedProject, scopeKnown, waitingForYou } from "../../shell/scope";
+import { inScope, learned, scopedProject, scopeKnown, waitingForYou } from "../../shell/scope";
 import { phone, ask as prompt, toast } from "../../ui";
 import { ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { PageHeader } from "../../ui/PageHeader";
@@ -33,6 +32,7 @@ import { TipOfDay } from "../../ui/TipOfDay";
 import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
+import Learned from "../view/Learned";
 import { setOpenDecision } from "../view/openDecision";
 import { PilotSwitch } from "../view/PilotSwitch";
 import { BOARD, backlogStamp, bumpBacklog, createBoard, LANES, laneColumns, loadBacklog } from "./backlog";
@@ -520,19 +520,6 @@ export default function Work() {
         bumpBacklog();
       },
     });
-  };
-
-  const skills = () => (rest()?.skills ?? []).filter((s) => inScope(s.project));
-  const decideSkill = async (skill: ProposedSkill, keep: boolean) => {
-    await act({
-      label: t(keep ? "kb.kept" : "kb.discarded", { name: skill.name }),
-      target: `skill:${skill.name}`,
-      run: () =>
-        refusalAll([
-          { cmd: keep ? "keep_skill" : "discard_skill", project: skill.project, name: skill.name },
-        ]),
-    });
-    bumpBacklog();
   };
 
   /** The three answers to an idea; each is one tap and can be undone. */
@@ -1123,40 +1110,7 @@ export default function Work() {
                 showProject={!project()}
                 filtered={whole()}
                 ready={ready()}
-              >
-                <Show when={skills().length > 0}>
-                  <section class="wk-skills" aria-label={t("kb.skills")}>
-                    <header class="wk-sec">
-                      {t("kb.skills")}
-                      <span class="muted">{skills().length}</span>
-                    </header>
-                    <For each={skills()}>
-                      {(skill) => (
-                        <div class="wk-skill">
-                          <span class="wk-skill-t">
-                            <b>{skill.name}</b>
-                            <span class="muted">{skill.description}</span>
-                          </span>
-                          <button
-                            class="btn sm primary"
-                            type="button"
-                            onClick={() => void decideSkill(skill, true)}
-                          >
-                            {t("kb.keep")}
-                          </button>
-                          <button
-                            class="btn sm ghost"
-                            type="button"
-                            onClick={() => void decideSkill(skill, false)}
-                          >
-                            {t("kb.discard")}
-                          </button>
-                        </div>
-                      )}
-                    </For>
-                  </section>
-                </Show>
-              </List>
+              ></List>
             </Show>
             <Show when={screen() === "board"}>
               <Show
@@ -1200,6 +1154,7 @@ export default function Work() {
                       </For>
                     </Show>
                   </div>
+                  <Learned skills={learned()} />
                 </section>
               </Show>
               <Show when={cardMenu.menu()}>

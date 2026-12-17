@@ -3,4 +3,12 @@
 /**
  * A skill the agent proposed at the end of an item, waiting for « Garder » or « Écarter ».
  */
-export type ProposedSkill = { project: string, name: string, description: string, };
+export type ProposedSkill = { project: string, name: string, description: string, 
+/**
+ * The id of the ticket it was learned on.
+ */
+origin: string | null, 
+/**
+ * The title of that ticket.
+ */
+origin_title: string | null, };

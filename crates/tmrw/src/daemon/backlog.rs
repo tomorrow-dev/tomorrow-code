@@ -277,6 +277,13 @@ pub(super) fn read(
                 .into_iter()
                 .map(|skill| ProposedSkill {
                     project: project.clone(),
+                    origin_title: skill.origin.as_deref().and_then(|id| {
+                        items
+                            .iter()
+                            .find(|item| item.id == id)
+                            .map(|item| item.title.clone())
+                    }),
+                    origin: skill.origin,
                     name: skill.name,
                     description: skill.description,
                 }),

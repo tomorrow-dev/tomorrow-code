@@ -11,7 +11,7 @@ import type { SessionState } from "../../gen/SessionState";
 import { say, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { href, navigate } from "../../router";
-import { inScope, scopedProject, toReview, underWay, waitingForYou } from "../../shell/scope";
+import { inScope, learned, scopedProject, toReview, underWay, waitingForYou } from "../../shell/scope";
 import { type Act, ActionMenu, MoreButton, useActionMenu } from "../../ui/ActionMenu";
 import { defineActions } from "../../ui/actions";
 import { Row } from "../../ui/Row";
@@ -21,6 +21,7 @@ import { plainText } from "../session/md";
 import { UpdateLine } from "../shared/WhatsNew";
 import { Composer } from "./Composer";
 import { questionsOf, shownOption } from "./choices";
+import Learned from "./Learned";
 import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
 import type { Week } from "./View";
 
@@ -357,6 +358,7 @@ export default function Home(props: { week: Week | null }) {
               )}
             </For>
           </div>
+          <Learned skills={learned()} />
           <Show when={menu.menu()}>
             {(m) => <ActionMenu at={m()} acts={actionsOf(m().of)} close={menu.close} />}
           </Show>

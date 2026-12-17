@@ -29,6 +29,19 @@ pub enum SkillsCommand {
 pub struct Proposed {
     pub name: String,
     pub description: String,
+    /// The id of the ticket the skill was learned on, from its `ORIGIN` file.
+    pub origin: Option<String>,
+    /// The folder holds only `SKILL.md` (and `ORIGIN`).
+    only_skill: bool,
+    /// The frontmatter declares `allowed-tools`.
+    declares_tools: bool,
+}
+
+impl Proposed {
+    /// Whether the skill may be kept without asking: nothing but a `SKILL.md` that asks for no tool.
+    pub fn safe_to_keep(&self) -> bool {
+        self.only_skill && !self.declares_tools
+    }
 }
 
 /// The folder of the skills proposed in the project at `root`.
@@ -46,14 +59,62 @@ pub fn proposed(root: &Path) -> Vec<Proposed> {
         .filter_map(|entry| {
             let name = entry.file_name().to_str()?.to_owned();
             let text = std::fs::read_to_string(entry.path().join("SKILL.md")).ok()?;
+            let only_skill = std::fs::read_dir(entry.path()).ok()?.flatten().all(|file| {
+                matches!(file.file_name().to_str(), Some("SKILL.md" | ORIGIN))
+            });
+            let origin = std::fs::read_to_string(entry.path().join(ORIGIN))
+                .ok()
+                .map(|id| id.trim().to_owned())
+                .filter(|id| !id.is_empty());
             Some(Proposed {
                 description: description(&text),
                 name,
+                origin,
+                only_skill,
+                declares_tools: declares_tools(&text),
             })
         })
         .collect();
     found.sort_by(|a, b| a.name.cmp(&b.name));
     found
+}
+
+/// The file of a proposal that names the ticket it was learned on.
+const ORIGIN: &str = "ORIGIN";
+
+/// Records in each proposal without an `ORIGIN` the ticket `origin` it was learned on.
+pub fn mark_origin(root: &Path, origin: &str) {
+    for skill in proposed(root) {
+        let file = proposed_dir(root).join(&skill.name).join(ORIGIN);
+        if !file.exists() {
+            let _ = std::fs::write(file, origin);
+        }
+    }
+}
+
+/// Keeps every proposal that is safe to keep (see [`Proposed::safe_to_keep`]); the names kept.
+pub fn keep_safe(root: &Path) -> Vec<String> {
+    proposed(root)
+        .into_iter()
+        .filter(Proposed::safe_to_keep)
+        .filter_map(|skill| accept(root, &skill.name).ok().map(|_| skill.name))
+        .collect()
+}
+
+/// Forgets the skill `name` that was kept: deletes `.tmrw/skills/<name>`.
+pub fn forget(root: &Path, name: &str) -> Result<(), String> {
+    let dir = root.join(".tmrw/skills").join(name);
+    if !valid(name) || !dir.join("SKILL.md").is_file() {
+        return Err(format!("no kept skill named {name}"));
+    }
+    std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
+}
+
+fn declares_tools(skill: &str) -> bool {
+    skill
+        .strip_prefix("---")
+        .and_then(|rest| rest.split("---").next())
+        .is_some_and(|front| front.lines().any(|line| line.starts_with("allowed-tools")))
 }
 
 fn description(skill: &str) -> String {
@@ -87,6 +148,7 @@ pub fn accept(root: &Path, name: &str) -> Result<PathBuf, String> {
     }
     std::fs::create_dir_all(root.join(".tmrw/skills")).map_err(|e| e.to_string())?;
     std::fs::rename(&from, &to).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(to.join(ORIGIN));
     Ok(to)
 }
 
@@ -168,5 +230,36 @@ mod tests {
         propose(root.path(), "deploy");
         assert!(accept(root.path(), "deploy").is_err());
         assert!(accept(root.path(), "../etc").is_err());
+    }
+
+    #[test]
+    fn a_proposal_knows_its_ticket_and_a_kept_skill_can_be_forgotten() {
+        let root = tempfile::tempdir().unwrap();
+        propose(root.path(), "deploy");
+        assert_eq!(proposed(root.path())[0].origin, None);
+        mark_origin(root.path(), "k7m2");
+        assert_eq!(proposed(root.path())[0].origin.as_deref(), Some("k7m2"));
+        assert!(proposed(root.path())[0].safe_to_keep());
+        accept(root.path(), "deploy").unwrap();
+        assert!(!root.path().join(".tmrw/skills/deploy/ORIGIN").exists());
+        forget(root.path(), "deploy").unwrap();
+        assert!(!root.path().join(".tmrw/skills/deploy").exists());
+        assert!(forget(root.path(), "../x").is_err());
+    }
+
+    #[test]
+    fn only_a_plain_skill_is_kept_by_itself() {
+        let root = tempfile::tempdir().unwrap();
+        propose(root.path(), "plain");
+        propose(root.path(), "tools");
+        std::fs::write(
+            proposed_dir(root.path()).join("tools/SKILL.md"),
+            "---\nname: tools\ndescription: d\nallowed-tools: Bash\n---\n",
+        )
+        .unwrap();
+        propose(root.path(), "script");
+        std::fs::write(proposed_dir(root.path()).join("script/run.sh"), "x").unwrap();
+        assert_eq!(keep_safe(root.path()), vec!["plain".to_owned()]);
+        assert_eq!(proposed(root.path()).len(), 2);
     }
 }

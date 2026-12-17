@@ -21,6 +21,8 @@ export const fr = {
   "daemon.leave": "Laisser",
   "daemon.seen": "Compris",
   "daemon.retry": "Réessayer",
+  "daemon.undo": "Annuler",
+  "daemon.skill_kept": "Appris et gardé : {0}",
   "daemon.task_failed": "La tâche {0} a échoué : {1}.",
   "daemon.reverted":
     "« {0} » cassait main ({1}) : la fusion est annulée, l'élément repart au travail avec la sortie du contrôle.",
@@ -115,6 +117,8 @@ export const en: typeof fr = {
   "daemon.leave": "Leave",
   "daemon.seen": "Got it",
   "daemon.retry": "Retry",
+  "daemon.undo": "Undo",
+  "daemon.skill_kept": "Learned and kept: {0}",
   "daemon.task_failed": "Task {0} failed: {1}.",
   "daemon.reverted":
     "“{0}” broke main ({1}): the merge is reverted, the item goes back to work with the output of the check.",
