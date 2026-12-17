@@ -651,6 +651,15 @@ impl DeliveryBench {
             .unwrap();
     }
 
+    /// Whether the page of the item `id` shows the merge of `node` as being checked.
+    pub fn merge_checking(&self, id: &str, node: NodeId) -> bool {
+        let steps = tmrw_store::ticket_steps(&self.journal)
+            .unwrap()
+            .remove(&self.ticket(id))
+            .unwrap_or_default();
+        super::review::merges_checking(&self.journal, &steps).contains(&node.0)
+    }
+
     /// Whether the work of the item `id` is on the main branch.
     pub fn on_main(&self, id: &str) -> bool {
         git(&self.root, &["show", &format!("main:{id}.txt")])

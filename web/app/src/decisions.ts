@@ -139,8 +139,8 @@ export function settle(
 /** The answers that send a merge back to the agent instead of merging it. */
 const SENT_BACK = new Set(["rework", "send_back"]);
 
-/** How long a merge the person accepted reads as checked before it lands, at most. */
-const MERGE_CHECK_MS = 15 * 60_000;
+/** How long a merge accepted here reads as checked on its own, until the daemon says so (`step.checking`). */
+const MERGE_CHECK_MS = 15_000;
 /** The items whose merge the person accepted here, `project#id`: when, and the step it merges (0 when unknown). */
 const [merging, setMerging] = createSignal<ReadonlyMap<string, { at: number; step: number }>>(new Map());
 
@@ -167,8 +167,9 @@ export function mergeChecking(item: {
   project: string;
   id: string;
   status: string;
-  steps: { state: string }[];
+  steps: { state: string; checking?: boolean }[];
 }): boolean {
+  if (item.steps.some((s) => s.checking)) return true;
   const m = merging().get(`${item.project}#${item.id}`);
   return (
     m !== undefined &&

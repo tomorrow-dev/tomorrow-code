@@ -15,6 +15,7 @@ const step = (state: string): BacklogStep => ({
   ended_at: null,
   cost_micro_usd: 0,
   tokens: 0,
+  checking: false,
 });
 
 const item = (over: Partial<BacklogItem>): BacklogItem => ({

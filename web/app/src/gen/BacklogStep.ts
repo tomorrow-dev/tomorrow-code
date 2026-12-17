@@ -27,4 +27,8 @@ cost_micro_usd: number,
 /**
  * The input and output tokens of its sessions so far, subagents included.
  */
-tokens: number, };
+tokens: number, 
+/**
+ * The person accepted the merge of this step and the daemon verifies it before merging.
+ */
+checking: boolean, };

@@ -199,6 +199,8 @@ pub struct TaskGraph {
 /// A PR node of a ticket as a page shows it: where it stands and when it ran, in Unix milliseconds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TicketStep {
+    /// The id of the task node.
+    pub node: i64,
     pub title: String,
     pub state: NodeState,
     pub session_id: Option<String>,
@@ -273,6 +275,7 @@ pub fn ticket_steps(path: impl AsRef<Path>) -> Result<BTreeMap<String, Vec<Ticke
             row.get::<_, String>(0)?,
             row.get::<_, String>(2)?,
             TicketStep {
+                node: row.get(7)?,
                 title: row.get(1)?,
                 state: NodeState::Pending,
                 session_id: row.get(3)?,

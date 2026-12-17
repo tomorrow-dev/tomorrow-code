@@ -834,6 +834,9 @@ pub struct BacklogStep {
     pub cost_micro_usd: i64,
     /// The input and output tokens of its sessions so far, subagents included.
     pub tokens: i64,
+    /// The person accepted the merge of this step and the daemon verifies it before merging.
+    #[serde(default)]
+    pub checking: bool,
 }
 
 /// An item of `.tmrw/backlog/` of a project.

@@ -226,7 +226,8 @@ pub(super) fn read(
                 .then(|| done_at.get(ticket(root, &item.id).as_str()).copied())
                 .flatten();
             let steps = steps.remove(&ticket(root, &item.id)).unwrap_or_default();
-            let mut web = web_item(&store, item, &items, &project, done, steps);
+            let checking = super::review::merges_checking(graph, &steps);
+            let mut web = web_item(&store, item, &items, &project, done, steps, &checking);
             web.spent_micro_usd = spent
                 .get(&format!("item:{}", item.id))
                 .copied()
@@ -872,6 +873,7 @@ fn web_item(
     project: &str,
     done_at: Option<i64>,
     steps: Vec<tmrw_store::TicketStep>,
+    checking: &std::collections::HashSet<i64>,
 ) -> BacklogItem {
     let effective = Effective::of(item, items, None);
     BacklogItem {
@@ -937,6 +939,7 @@ fn web_item(
                 ended_at: step.ended_at.map(|ms| ms / 1000),
                 cost_micro_usd: step.cost_micro_usd,
                 tokens: step.tokens,
+                checking: checking.contains(&step.node),
             })
             .collect(),
     }

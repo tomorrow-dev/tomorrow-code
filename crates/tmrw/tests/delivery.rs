@@ -174,10 +174,12 @@ fn the_merge_the_person_refuses_goes_back_to_work_and_the_one_they_accept_merges
     let step = bench.file(&id);
     bench.run_started(step);
     bench.beat();
+    assert!(!bench.merge_checking(&id, step), "asked, not accepted");
     bench.answer_merge(
         step,
         json!({ "choice": "rework", "text": "name the file after the item" }),
     );
+    assert!(!bench.merge_checking(&id, step), "refused is not checked");
     bench.beat();
     assert_eq!(
         bench.node(step).state,
@@ -189,7 +191,9 @@ fn the_merge_the_person_refuses_goes_back_to_work_and_the_one_they_accept_merges
 
     bench.settle();
     bench.answer_merge(step, json!({ "choice": "merge" }));
+    assert!(bench.merge_checking(&id, step), "accepted, not yet merged");
     bench.settle();
+    assert!(!bench.merge_checking(&id, step), "merged");
     bench.check();
     assert_eq!(bench.status(&id), Status::Done);
     assert!(bench.on_main(&id));

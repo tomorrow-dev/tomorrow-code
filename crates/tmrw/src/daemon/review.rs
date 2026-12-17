@@ -1307,6 +1307,48 @@ pub(super) fn node_dir(journal: &Path, node: i64) -> PathBuf {
     journal.with_file_name("nodes").join(node.to_string())
 }
 
+/// The nodes among `steps` whose merge the person accepted: the daemon verifies the work before it
+/// merges it. A step waiting on a merge question that is settled, with a choice other than `rework`.
+pub(super) fn merges_checking(
+    journal: &Path,
+    steps: &[tmrw_store::TicketStep],
+) -> std::collections::HashSet<i64> {
+    let waiting: Vec<(i64, String)> = steps
+        .iter()
+        .filter(|step| step.state == tmrw_store::NodeState::WaitingDecision)
+        .filter_map(|step| {
+            let question = std::fs::read_to_string(side_file(journal, "merge", step.node)).ok()?;
+            Some((step.node, question))
+        })
+        .collect();
+    if waiting.is_empty() {
+        return Default::default();
+    }
+    let Ok(store) = tmrw_store::Journal::open(journal) else {
+        return Default::default();
+    };
+    waiting
+        .into_iter()
+        .filter(|(_, question)| {
+            store
+                .inbox_entry(question)
+                .ok()
+                .flatten()
+                .filter(|entry| {
+                    matches!(
+                        entry.state,
+                        tmrw_core::InboxState::Settled | tmrw_core::InboxState::Applied
+                    )
+                })
+                .is_some_and(|entry| {
+                    entry.answer.as_ref().map(|answer| &answer["choice"])
+                        != Some(&serde_json::Value::from("rework"))
+                })
+        })
+        .map(|(node, _)| node)
+        .collect()
+}
+
 pub(super) fn side_file(journal: &Path, what: &str, node: i64) -> PathBuf {
     journal.with_file_name(format!("{what}-{node}.txt"))
 }
