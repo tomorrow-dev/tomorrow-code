@@ -9,7 +9,9 @@
 # With TMRW_BUILD_SSH (for example `ssh root@host`) and TMRW_BUILD_USER, the two musl builds run on that host
 # (rsync of the worktree and its web client, `su - $TMRW_BUILD_USER -c cargo zigbuild`, binaries copied back) and the
 # signing and the GitHub release stay here; TMRW_RELEASE_TARGETS (default `x86_64 aarch64`) narrows the targets.
-# The targets build in one cargo run at full parallelism; TMRW_RELEASE_NICE=1 lowers it to nice -n 19 -j 6. The git
+# The targets build in one cargo run at full parallelism, or one after the other when the build host has under 24 GiB
+# of memory (the two final rustc of the dist profile need about 2.5 + 5 GB); TMRW_RELEASE_SERIAL=1|0 forces the choice.
+# TMRW_RELEASE_NICE=1 lowers the parallelism to nice -n 19 -j 6. The git
 # dependencies (tomorrow-source) are fetched here and copied to the build host, which has no access to them.
 # A stable interrupted after its version commit reached main resumes from that commit when rerun.
 # Needs cargo-zigbuild and zig (cross builds) and minisign. The key is ~/.minisign/tmrw.key (MINISIGN_KEY),
@@ -109,6 +111,7 @@ for arch in ${TMRW_RELEASE_TARGETS:-x86_64 aarch64}; do
 done
 remote_ssh="${TMRW_BUILD_SSH:-}"
 remote_user="${TMRW_BUILD_USER:-sam}"
+meminfo_gib="awk '/^MemTotal/ {print int(\$2/1048576)}' /proc/meminfo"
 if [ -n "$remote_ssh" ]; then
   host_dir="/home/$remote_user/build/src"
   $remote_ssh "mkdir -p $host_dir && chown -R $remote_user:$remote_user /home/$remote_user/build"
@@ -121,9 +124,34 @@ if [ -n "$remote_ssh" ]; then
   rsync -a -e "${remote_ssh%% *}" "$cargo_home/git/db" "$cargo_home/git/checkouts" \
     "${remote_ssh#* }:/home/$remote_user/.cargo/git/"
   $remote_ssh "chown -R $remote_user:$remote_user /home/$remote_user/build /home/$remote_user/.cargo/git"
-  $remote_ssh "su - $remote_user -c '. ~/.cargo/env; export PATH=\$HOME/.local/bin:\$PATH RUSTC_WRAPPER= TMRW_VERSION=$version TMRW_COMMIT=${commit:0:8}; cd build/src && cargo zigbuild --locked ${jobs[*]} --profile dist ${targets[*]} -p tmrw --features web'"
+  build_mem_gib="$($remote_ssh "$meminfo_gib")"
 else
-  "${slow[@]}" cargo zigbuild --locked "${jobs[@]}" --profile dist "${targets[@]}" -p tmrw --features web
+  build_mem_gib="$(eval "$meminfo_gib")"
+fi
+
+# build TARGET...: one cargo run for the given targets, on the build host.
+build() {
+  local flags=()
+  local t
+  for t in "$@"; do flags+=(--target "$t-unknown-linux-musl"); done
+  if [ -n "$remote_ssh" ]; then
+    $remote_ssh "su - $remote_user -c '. ~/.cargo/env; export PATH=\$HOME/.local/bin:\$PATH RUSTC_WRAPPER= TMRW_VERSION=$version TMRW_COMMIT=${commit:0:8}; cd build/src && cargo zigbuild --locked ${jobs[*]} --profile dist ${flags[*]} -p tmrw --features web'"
+  else
+    "${slow[@]}" cargo zigbuild --locked "${jobs[@]}" --profile dist "${flags[@]}" -p tmrw --features web
+  fi
+}
+
+read -ra targets_list <<<"${TMRW_RELEASE_TARGETS:-x86_64 aarch64}"
+serial="${TMRW_RELEASE_SERIAL:-}"
+if [ -z "$serial" ]; then
+  if [ "$build_mem_gib" -lt 24 ]; then serial=1; else serial=0; fi
+fi
+if [ "$serial" = 1 ]; then
+  echo "building ${targets_list[*]} in series ($build_mem_gib GiB < 24 GiB or forced)" >&2
+  for t in "${targets_list[@]}"; do build "$t"; done
+else
+  echo "building ${targets_list[*]} in one cargo run ($build_mem_gib GiB)" >&2
+  build "${targets_list[@]}"
 fi
 for arch in ${TMRW_RELEASE_TARGETS:-x86_64 aarch64}; do
   target="$arch-unknown-linux-musl"
