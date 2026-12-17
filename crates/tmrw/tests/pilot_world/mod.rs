@@ -3,14 +3,16 @@
 //! scripted model behind a local Chat Completions endpoint (nothing leaves the machine).
 #![allow(dead_code, reason = "each test binary uses its part of the machine")]
 
-use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
+use serde_json::json;
+
+#[path = "../fake_model/mod.rs"]
+mod fake_model;
+use fake_model::{FakeModel, Reply, Script, Seen};
 
 /// How long the whole delivery may take; each wait is bounded by a condition, never a sleep.
 const DEADLINE: Duration = Duration::from_secs(240);
@@ -51,110 +53,44 @@ struct Request {
     tool: Option<String>,
 }
 
-/// The model: answers as the roles of the pilot expect, logs every request.
-pub struct Model {
-    url: String,
-    seen: Arc<Mutex<Vec<Request>>>,
+/// The script of the pilot: answers as its roles expect.
+struct PilotScript {
+    world: PathBuf,
 }
 
-impl Model {
-    pub fn start(world: PathBuf) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/v1", listener.local_addr().unwrap());
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let log = seen.clone();
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut socket) = stream else { continue };
-                let log = log.clone();
-                let world = world.clone();
-                std::thread::spawn(move || {
-                    let Some(body) = read_request(&mut socket) else {
-                        return;
-                    };
-                    let request = classify(&body);
-                    log.lock().unwrap().push(request.clone());
-                    let reply = answer(&request, &world);
-                    let _ = socket.write_all(
-                        format!(
-                            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}",
-                            reply.len()
-                        )
-                        .as_bytes(),
-                    );
-                });
-            }
-        });
-        Self { url, seen }
+impl Script for PilotScript {
+    fn answer(&self, request: &Seen) -> Reply {
+        answer(&classify(request), &self.world)
     }
+}
 
-    pub fn count(&self, kind: &str, item: &str) -> usize {
-        self.seen
-            .lock()
-            .unwrap()
+/// What the tests ask of the model of the pilot.
+pub trait PilotModel {
+    fn count(&self, kind: &str, item: &str) -> usize;
+}
+
+impl PilotModel for FakeModel {
+    fn count(&self, kind: &str, item: &str) -> usize {
+        self.requests()
             .iter()
+            .map(classify)
             .filter(|request| request.kind == kind && request.item == Some(item))
             .count()
-    }
-}
-
-fn read_request(socket: &mut TcpStream) -> Option<Value> {
-    let mut data = Vec::new();
-    let mut chunk = [0u8; 16384];
-    loop {
-        let read = socket.read(&mut chunk).ok()?;
-        if read == 0 {
-            return None;
-        }
-        data.extend_from_slice(&chunk[..read]);
-        let Some(end) = data.windows(4).position(|window| window == b"\r\n\r\n") else {
-            continue;
-        };
-        let head = String::from_utf8_lossy(&data[..end]).to_lowercase();
-        let length = head
-            .lines()
-            .find_map(|line| line.strip_prefix("content-length:"))
-            .map_or(0, |value| value.trim().parse::<usize>().unwrap_or(0));
-        if data.len() >= end + 4 + length {
-            return serde_json::from_slice(&data[end + 4..end + 4 + length]).ok();
-        }
-    }
-}
-
-fn text_of(content: &Value) -> String {
-    match content {
-        Value::String(text) => text.clone(),
-        Value::Array(parts) => parts
-            .iter()
-            .filter_map(|part| part["text"].as_str())
-            .collect(),
-        _ => String::new(),
     }
 }
 
 /// The role of a request: the planner and the cold review answer through `StructuredOutput`, the
 /// first turn of any other session is the executor of an item, the rest (tool results, the phases
 /// of the item script) only say it is done.
-fn classify(body: &Value) -> Request {
-    let messages = body["messages"].as_array().cloned().unwrap_or_default();
-    let everything: String = messages
-        .iter()
-        .map(|message| text_of(&message["content"]))
-        .collect::<Vec<_>>()
-        .join("\n");
+fn classify(seen: &Seen) -> Request {
+    let everything = seen.everything();
     // The item named first: a prompt names its own item before its neighbours and predecessors.
     let item = ITEMS
         .iter()
         .filter_map(|item| everything.find(item.title).map(|at| (at, item.key)))
         .min()
         .map(|(_, key)| key);
-    let structured = body["tools"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|tool| tool["function"]["name"] == "StructuredOutput");
-    let kind = if let Some(tool) = structured {
-        let properties = &tool["function"]["parameters"]["properties"];
+    let kind = if let Some(properties) = seen.tool_properties("StructuredOutput") {
         if properties.get("prs").is_some() {
             "plan"
         } else if properties.get("blocking").is_some() {
@@ -162,79 +98,38 @@ fn classify(body: &Value) -> Request {
         } else {
             "structured"
         }
-    } else if messages
-        .iter()
-        .any(|message| message["role"] == "assistant")
-    {
+    } else if seen.has_assistant_turn() {
         "turn"
     } else {
         "executor"
     };
-    let tool = messages
-        .last()
-        .filter(|message| message["role"] == "tool")
-        .map(|message| text_of(&message["content"]).chars().take(400).collect());
+    let tool = seen
+        .last_tool_text()
+        .map(|text| text.chars().take(400).collect());
     Request { kind, item, tool }
 }
 
-fn chunk(delta: Value, finish: Option<&str>) -> Value {
-    json!({
-        "id": "mock", "object": "chat.completion.chunk", "model": "m",
-        "choices": [{ "index": 0, "delta": delta, "finish_reason": finish }],
-    })
-}
-
-fn tool_call(name: &str, arguments: &Value) -> Vec<Value> {
-    vec![
-        chunk(
-            json!({ "role": "assistant", "tool_calls": [{
-                "index": 0, "id": "call_1", "type": "function",
-                "function": { "name": name, "arguments": arguments.to_string() },
-            }]}),
-            None,
-        ),
-        chunk(json!({}), Some("tool_calls")),
-    ]
-}
-
-fn say(text: &str) -> Vec<Value> {
-    vec![
-        chunk(json!({ "role": "assistant", "content": text }), None),
-        chunk(json!({}), Some("stop")),
-    ]
-}
-
-fn answer(request: &Request, world: &Path) -> String {
+fn answer(request: &Request, world: &Path) -> Reply {
     let item = request
         .item
         .and_then(|key| ITEMS.iter().find(|item| item.key == key));
-    let mut chunks = match (request.kind, item) {
-        ("plan", Some(item)) => tool_call(
+    match (request.kind, item) {
+        ("plan", Some(item)) => Reply::tool(
             "StructuredOutput",
-            &json!({ "prs": [{
+            json!({ "prs": [{
                 "key": "pr1", "title": item.title, "scope": item.file, "files": [item.file],
                 "criteria": [{ "text": format!("{} holds {}", item.file, item.key),
                                "proof_command": format!("grep -qx {} {}", item.key, item.file) }],
             }]}),
         ),
-        ("review", _) => tool_call("StructuredOutput", &json!({ "blocking": [], "notes": [] })),
-        ("structured", _) => say("{}"),
-        ("executor", Some(item)) => tool_call(
+        ("review", _) => Reply::tool("StructuredOutput", json!({ "blocking": [], "notes": [] })),
+        ("structured", _) => Reply::say("{}"),
+        ("executor", Some(item)) => Reply::tool(
             "Bash",
-            &json!({ "command": work(item, world), "description": "do the item" }),
+            json!({ "command": work(item, world), "description": "do the item" }),
         ),
-        _ => say("Done."),
-    };
-    chunks.push(json!({
-        "id": "mock", "object": "chat.completion.chunk", "model": "m", "choices": [],
-        "usage": { "prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120 },
-    }));
-    let mut stream: String = chunks
-        .iter()
-        .map(|chunk| format!("data: {chunk}\n\n"))
-        .collect();
-    stream.push_str("data: [DONE]\n\n");
-    stream
+        _ => Reply::say("Done."),
+    }
 }
 
 /// The shell of an executor: it logs that it ran, B waits for the gate the test opens once the
@@ -264,7 +159,7 @@ fn work(item: &Item, world: &Path) -> String {
 /// The throwaway machine: a home of its own, the project, the daemon.
 pub struct World {
     dir: tempfile::TempDir,
-    pub model: Model,
+    pub model: FakeModel,
     daemon: Option<Child>,
     /// The ids of the items, in the order of `ITEMS`.
     ids: Vec<String>,
@@ -277,7 +172,9 @@ impl World {
             .prefix("tmrw-autopilot.")
             .tempdir_in("/var/tmp")
             .unwrap();
-        let model = Model::start(dir.path().to_path_buf());
+        let model = FakeModel::start(PilotScript {
+            world: dir.path().to_path_buf(),
+        });
         let world = Self {
             dir,
             model,
@@ -314,7 +211,7 @@ impl World {
             "executorModel": "mock/m",
             "strongModel": "mock/m",
             "lightModel": "mock/m",
-            "endpoints": { "mock": { "base_url": world.model.url, "local": true, "models": ["m"] } },
+            "endpoints": { "mock": { "base_url": world.model.url(), "local": true, "models": ["m"] } },
             "web": { "port": web },
         });
         std::fs::write(
@@ -514,7 +411,7 @@ impl World {
             statuses.join(" "),
             self.pilot(),
             self.git(&["log", "--oneline", "main"]).unwrap_or_default(),
-            self.model.seen.lock().unwrap(),
+            self.model.requests().iter().map(classify).collect::<Vec<_>>(),
             tail.into_iter().rev().collect::<Vec<_>>().join("\n"),
         )
     }

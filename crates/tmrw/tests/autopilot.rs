@@ -6,7 +6,7 @@
 
 mod pilot_world;
 
-use pilot_world::{ITEMS, World};
+use pilot_world::{ITEMS, PilotModel, World};
 
 #[test]
 fn the_autopilot_delivers_three_dependent_items_across_a_restart_of_the_daemon() {
