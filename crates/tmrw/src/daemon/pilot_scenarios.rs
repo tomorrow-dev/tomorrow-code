@@ -2175,6 +2175,27 @@ fn a_failure_of_the_machine_pauses_the_pilot_and_blocks_no_item() {
         notices.iter().any(|notice| notice.contains("401")),
         "{notices:?}"
     );
+    let pending = |bench: &Bench| {
+        Journal::open(&bench.journal)
+            .unwrap()
+            .inbox_pending(0, 500)
+            .unwrap()
+            .entries
+    };
+    bench.executor.settle_machine_pauses(&modes, &pending(&bench));
+    assert_eq!(pending(&bench).len(), 1, "pilot off: the notice stays");
+    let project = bench.root.display().to_string();
+    super::super::autopilot::ModesFile::new(bench.journal.parent().unwrap())
+        .set_pilot(&project, tmrw_web_types::Pilot::Always)
+        .unwrap();
+    let modes = super::super::autopilot::ModesFile::new(bench.journal.parent().unwrap()).load();
+    bench.executor.settle_machine_pauses(&modes, &pending(&bench));
+    assert!(
+        pending(&bench)
+            .iter()
+            .all(|entry| !entry.question.to_string().contains("401")),
+        "the pilot is on again: the notice is put away"
+    );
 }
 
 /// 50. exy7: the mark of a session that failed at once outlived the success that followed, so a

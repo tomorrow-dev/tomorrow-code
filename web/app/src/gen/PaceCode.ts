@@ -4,4 +4,4 @@
  * Why the pilot of a project starts nothing more. Its values, when it has some, go in
  * [`PilotPace::params`].
  */
-export type PaceCode = "full" | "wip" | "waits_on" | "nothing" | "in_flight" | "overlap" | "retry" | "unreadable" | "no_ticket" | "none" | "identity" | "no_commit" | "question" | "irreversible" | "failing" | "sources" | "quota" | "off_hours" | "off_budget" | "day_budget" | "quota_budget" | "hours" | "held" | "quota_paced" | "quota_slow";
+export type PaceCode = "full" | "wip" | "fresh" | "decision" | "waits_on" | "nothing" | "in_flight" | "overlap" | "retry" | "unreadable" | "no_ticket" | "none" | "identity" | "no_commit" | "question" | "irreversible" | "failing" | "sources" | "quota" | "off_hours" | "off_budget" | "day_budget" | "quota_budget" | "hours" | "held" | "quota_paced" | "quota_slow";

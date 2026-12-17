@@ -481,6 +481,7 @@ impl Executor {
                 self.settle_stop_notices(&root);
                 let _ = file.set_stop(&key(&root), None);
             }
+            self.settle_machine_pauses(&modes, &pending);
             for root in self.pilots.roots() {
                 self.keep_learned(&root);
                 if modes.asked(&key(&root)) && !self.pilots.waits_for_quota(&root) {
@@ -2957,17 +2958,40 @@ impl Executor {
                         .and_then(serde_json::Value::as_bool)
                         == Some(true)
                 {
-                    let _ = journal.record_inbox(&InboxEntry {
-                        state: InboxState::Cancelled,
-                        settled_by: None,
-                        updated_at: Self::now_ms(),
-                        ..entry
-                    });
+                    Self::cancel_notice(&journal, entry);
                 }
             }
             match page.next {
                 Some(next) => after = next,
                 None => return,
+            }
+        }
+    }
+
+    fn cancel_notice(journal: &Journal, entry: InboxEntry) {
+        let _ = journal.record_inbox(&InboxEntry {
+            state: InboxState::Cancelled,
+            settled_by: None,
+            updated_at: Self::now_ms(),
+            ..entry
+        });
+    }
+
+    /// Puts away the machine pause notices of the projects whose pilot is on again.
+    fn settle_machine_pauses(&self, modes: &super::autopilot::Modes, pending: &[InboxEntry]) {
+        let Ok(journal) = Journal::open(&self.journal) else {
+            return;
+        };
+        for entry in pending {
+            if entry.kind == InboxKind::Notice
+                && entry
+                    .question
+                    .get("machine")
+                    .and_then(serde_json::Value::as_bool)
+                    == Some(true)
+                && modes.on(&entry.project)
+            {
+                Self::cancel_notice(&journal, entry.clone());
             }
         }
     }
@@ -3992,9 +4016,12 @@ impl Executor {
         {
             return false;
         }
-        self.notice_stop(
+        self.record_notice(
             &root,
-            &format!("pilot paused: the machine cannot reach the model ({cause}); sign in again, then start the pilot"),
+            json!({
+                "notice": format!("pilot paused: the machine cannot reach the model ({cause}); sign in again, then start the pilot"),
+                "machine": true,
+            }),
         );
         self.log_line(&format!(
             "[autonomy] the session of node {} met a failure of the machine ({cause}): pilot of {project} paused",

@@ -1171,6 +1171,10 @@ pub enum PaceCode {
     Full,
     /// The limit of items in progress is reached.
     Wip,
+    /// A new project goes one item at a time until its first delivery: the title of the item in progress.
+    Fresh,
+    /// The item in progress waits for the merge decision of the person: its title.
+    Decision,
     /// No open item: the title of an item, then of the item it waits for, not delivered.
     WaitsOn,
     /// No open item: everything is delivered, proposed, or waits for its dependencies.

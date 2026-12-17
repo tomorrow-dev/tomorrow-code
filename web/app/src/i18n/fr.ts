@@ -312,6 +312,9 @@ export const fr = {
   "pace.full": "Toutes les places du projet sont prises : le suivant part dès qu'un élément se termine.",
   "pace.wip":
     "La limite d'éléments en cours est atteinte : j'attends qu'un élément se termine pour en démarrer un autre.",
+  "pace.fresh":
+    "Un projet neuf avance un élément à la fois jusqu'à sa première livraison : « {a} » est en cours.",
+  "pace.decision": "J'attends ta décision : fusion de « {a} ».",
   "pace.waits_on": "Rien à démarrer : « {a} » attend « {b} », pas encore livré.",
   "pace.nothing":
     "Rien à démarrer : chaque élément est livré, à l'état d'idée ou attend ceux dont il dépend.",

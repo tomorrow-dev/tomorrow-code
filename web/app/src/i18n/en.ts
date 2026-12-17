@@ -306,6 +306,8 @@ export const en: Record<CoreKey, string> = {
   "page.new.q": "What are we tackling?",
   "pace.full": "Every place of the project is taken: the next one starts when an item finishes.",
   "pace.wip": "The limit of items in progress is reached: I wait for one to finish before starting another.",
+  "pace.fresh": "A new project goes one item at a time until its first delivery: “{a}” is in progress.",
+  "pace.decision": "Waits for your decision: merge of “{a}”.",
   "pace.waits_on": "Nothing to start: “{a}” waits for “{b}”, not delivered yet.",
   "pace.nothing": "Nothing to start: each item is delivered, an idea, or waits for the ones it depends on.",
   "pace.in_flight": "Every ready item is already in progress.",

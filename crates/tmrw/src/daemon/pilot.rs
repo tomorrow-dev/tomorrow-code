@@ -117,6 +117,21 @@ impl Why {
     }
 }
 
+fn fresh_wait(title: &str, deciding: bool) -> Why {
+    let why = if deciding {
+        Why::new(
+            PaceCode::Decision,
+            format!("waits for your decision: merge of {title}"),
+        )
+    } else {
+        Why::new(
+            PaceCode::Fresh,
+            format!("a new project goes one item at a time until its first delivery: {title} is in progress"),
+        )
+    };
+    why.with([title.to_string()])
+}
+
 impl std::fmt::Display for Why {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.sentence)
@@ -301,6 +316,7 @@ impl Pilot {
         // No dead time: an item whose work waits only on its review or its merge gives its place
         // to the next one, while staying in flight so it is not filed again.
         let mut holding: BTreeSet<String> = BTreeSet::new();
+        let mut deciding: BTreeSet<String> = BTreeSet::new();
         let mut filed: BTreeMap<String, NodeState> = BTreeMap::new();
         let mut framed_ahead: BTreeSet<String> = BTreeSet::new();
         for node in graph.nodes().filter(|node| self.files(node)) {
@@ -311,6 +327,9 @@ impl Pilot {
             // for is filed again once the person relaunches it.
             if graph.stranded(node.id) {
                 continue;
+            }
+            if node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision {
+                deciding.insert(ticket.clone());
             }
             if !matches!(node.state, NodeState::Done | NodeState::Failed) {
                 busy.insert(ticket.clone());
@@ -382,7 +401,7 @@ impl Pilot {
             .iter()
             .filter(|ticket| !self.asked.contains(*ticket))
             .count();
-        let free = if tracked && fresh && !go {
+        let after_fresh = if tracked && fresh && !go {
             free.min(1usize.saturating_sub(working))
         } else {
             free
@@ -393,17 +412,32 @@ impl Pilot {
             .iter()
             .filter_map(|ticket| tracked_item(ticket).map(|(_, id)| id))
             .collect();
-        let free = match TrackedStore::open(&self.root).wip_room(places, holding.len(), &asked) {
-            Ok(room) if tracked && !go => free.min(room),
-            _ => free,
+        let room = match TrackedStore::open(&self.root).wip_room(places, holding.len(), &asked) {
+            Ok(room) if tracked && !go => Some(room),
+            _ => None,
         };
-        if free == 0 {
+        if room == Some(0) {
             self.idle = Some(Why::new(
                 PaceCode::Wip,
                 "the limit of items in progress is reached: it waits for one to finish before starting another",
             ));
             return Ok(false);
         }
+        if after_fresh == 0 {
+            let waiting = busy
+                .iter()
+                .find(|ticket| !self.asked.contains(*ticket))
+                .cloned()
+                .unwrap_or_default();
+            let title = snapshot
+                .tickets()
+                .iter()
+                .find(|ticket| reference(ticket) == waiting)
+                .map_or(waiting.clone(), |ticket| ticket.title().to_string());
+            self.idle = Some(fresh_wait(&title, deciding.contains(&waiting)));
+            return Ok(false);
+        }
+        let free = after_fresh.min(room.unwrap_or(after_fresh));
         // The gate of a framed item: nothing open and no review asked makes it ready, and the
         // recommendation of a reversible decision applies after the silence of the project.
         if tracked {
@@ -1299,7 +1333,7 @@ impl Pilots {
                 // never as places kept.
                 _ if lane.slow.is_some()
                     && pilot.idle.as_ref().is_some_and(|idle| {
-                        matches!(idle.code, PaceCode::Full | PaceCode::Wip)
+                        matches!(idle.code, PaceCode::Full | PaceCode::Wip | PaceCode::Fresh | PaceCode::Decision)
                     }) =>
                 {
                     let (used, reset) = lane.slow.clone().unwrap_or_default();
@@ -1314,7 +1348,7 @@ impl Pilots {
                 // The quota left fewer places: the pilot slows down, said with how many.
                 _ if lane.paced.is_some()
                     && pilot.idle.as_ref().is_some_and(|idle| {
-                        matches!(idle.code, PaceCode::Full | PaceCode::Wip)
+                        matches!(idle.code, PaceCode::Full | PaceCode::Wip | PaceCode::Fresh | PaceCode::Decision)
                     }) =>
                 {
                     let places = lane.paced.unwrap_or(places);
@@ -2039,6 +2073,64 @@ mod tests {
             ["Alpha", "Alpha step", "Beta"],
             "the next item starts while Alpha waits for its merge, and Alpha is not filed again"
         );
+    }
+
+    #[tokio::test]
+    async fn a_new_project_names_the_merge_decision_it_waits_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "aaaa", "a", "todo", "", "Alpha");
+        put_item(&root, "bbbb", "b", "todo", "", "Beta");
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilot = Pilot::new(root.clone());
+        pilot
+            .advance(&mut graph, |_| true, 4, false, &[])
+            .await
+            .unwrap();
+        let plan = graph.nodes().next().unwrap().clone();
+        graph
+            .finish(
+                plan.id,
+                true,
+                TaskRun {
+                    node: plan.id,
+                    session_id: "s".into(),
+                    issue: "exited".into(),
+                    cost_micro_usd: None,
+                    proofs: vec![],
+                },
+            )
+            .unwrap();
+        let pr = graph
+            .add(NewNode {
+                kind: NodeKind::Pr,
+                title: "Alpha step".into(),
+                ticket: plan.ticket.clone(),
+                depends_on: vec![],
+                branch: None,
+                worktree: None,
+            })
+            .unwrap();
+        assert!(
+            !pilot
+                .advance(&mut graph, |_| true, 4, false, &[])
+                .await
+                .unwrap()
+        );
+        assert_eq!(pilot.idle_reason().code, PaceCode::Fresh);
+        graph.wait_for_decision(pr).unwrap();
+        assert!(
+            !pilot
+                .advance(&mut graph, |_| true, 4, false, &[])
+                .await
+                .unwrap()
+        );
+        assert_eq!(graph.nodes().count(), 2, "nothing more filed");
+        let why = pilot.idle_reason();
+        assert_eq!(why.code, PaceCode::Decision);
+        assert_eq!(why.params, ["Alpha"]);
+        assert!(why.sentence.contains("waits for your decision: merge of Alpha"));
+        assert!(!why.sentence.contains("limit of items in progress"));
     }
 
     #[tokio::test]
