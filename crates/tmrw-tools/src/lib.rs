@@ -117,7 +117,7 @@ pub use request_effort::{EffortRequest, RequestEffort};
 pub use review::{ReviewedFile, ReviewedHunk, TurnReview};
 pub use security::{DeferredCall, SecurityEvent};
 pub use send_message::SendMessage;
-pub use shadow::{ShadowError, ShadowRepo, ShadowTree};
+pub use shadow::{Restored, ShadowError, ShadowRepo, ShadowTree};
 pub use shell::{Shells, TaskStop};
 pub use skill::bundled;
 pub use skill::{

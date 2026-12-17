@@ -915,6 +915,22 @@ impl SlashCommand for Copy {
 /// How many paths `/undo` names.
 const LISTED: usize = 5;
 
+/// The line that names the files a rewind or undo kept because the agent did not change them.
+fn kept_line(kept: &[String]) -> Option<String> {
+    if kept.is_empty() {
+        return None;
+    }
+    let mut shown = kept.iter().take(LISTED).cloned().collect::<Vec<_>>();
+    if kept.len() > LISTED {
+        shown.push(format!("and {} more", kept.len() - LISTED));
+    }
+    Some(format!(
+        "Kept {} file(s) changed outside the agent: {}.",
+        kept.len(),
+        shown.join(", ")
+    ))
+}
+
 /// `/rewind` (Claude Code's aliases `/checkpoint` and `/undo`): the prompts of the conversation to
 /// go back before, the last one first chosen; then what to restore of before it.
 struct Rewind;
@@ -1088,7 +1104,7 @@ pub(crate) fn finish_rewind(
             Level::Info,
             "No file changed since that prompt: nothing to restore.",
         ),
-        Some(Ok(Undone::Restored { paths })) => {
+        Some(Ok(Undone::Restored { paths, kept })) => {
             let mut shown = paths.iter().take(LISTED).cloned().collect::<Vec<_>>();
             if paths.len() > LISTED {
                 shown.push(format!("and {} more", paths.len() - LISTED));
@@ -1101,10 +1117,16 @@ pub(crate) fn finish_rewind(
                     paths.len()
                 ),
             );
+            let kept = kept_line(&kept);
+            if let Some(kept) = &kept {
+                app.notice(Level::Info, kept.clone());
+            }
             if !restored_conversation {
                 app.tell_model(format!(
                     "The user ran /rewind: files were restored to their state before an earlier \
-                     prompt ({shown}). What the tool results since said about them is out of date."
+                     prompt ({shown}). What the tool results since said about them is out of \
+                     date. {}",
+                    kept.unwrap_or_default()
                 ));
             }
         }
@@ -1126,7 +1148,7 @@ pub(crate) fn finish_rewind(
 pub(crate) fn finish_redo(app: &mut App, result: Result<Undone, SnapshotError>) {
     match result {
         Ok(Undone::Nothing) => app.notice(Level::Info, "Nothing to redo: no undo to take back."),
-        Ok(Undone::Restored { paths }) => {
+        Ok(Undone::Restored { paths, .. }) => {
             let mut shown = paths.iter().take(LISTED).cloned().collect::<Vec<_>>();
             if paths.len() > LISTED {
                 shown.push(format!("and {} more", paths.len() - LISTED));
@@ -1269,11 +1291,11 @@ pub(crate) fn finish_undo_all(app: &mut App, result: Result<UndoAll, SnapshotErr
 pub(crate) fn finish_undo(app: &mut App, result: Result<Undone, SnapshotError>) {
     match result {
         Ok(Undone::Nothing) => app.notice(Level::Info, "Nothing to undo: no turn changed files."),
-        Ok(Undone::Restored { paths }) if paths.is_empty() => app.notice(
+        Ok(Undone::Restored { paths, kept }) if paths.is_empty() && kept.is_empty() => app.notice(
             Level::Info,
             "The last turn that changed files left them as they were: nothing to restore.",
         ),
-        Ok(Undone::Restored { paths }) => {
+        Ok(Undone::Restored { paths, kept }) => {
             let mut shown = paths.iter().take(LISTED).cloned().collect::<Vec<_>>();
             if paths.len() > LISTED {
                 shown.push(format!("and {} more", paths.len() - LISTED));
@@ -1287,12 +1309,17 @@ pub(crate) fn finish_undo(app: &mut App, result: Result<Undone, SnapshotError>) 
                     paths.len()
                 ),
             );
+            let kept = kept_line(&kept);
+            if let Some(kept) = &kept {
+                app.notice(Level::Info, kept.clone());
+            }
             // The history of the conversation is not rewritten: the model learns it with the
             // next prompt.
             app.tell_model(format!(
                 "The user ran /undo: the files changed by the last turn that modified files \
                  were restored to their previous state ({shown}). What the tool results of \
-                 that turn said about them is out of date."
+                 that turn said about them is out of date. {}",
+                kept.unwrap_or_default()
             ));
         }
         Err(error) => failed(app, FilesRequest::Undo, error),
@@ -3553,6 +3580,7 @@ mod tests {
         let fake = Arc::new(Fake::default());
         *fake.undo.lock().unwrap() = Some(Ok(Undone::Restored {
             paths: vec!["a.rs".into(), "b.rs".into()],
+            kept: Vec::new(),
         }));
         let mut app = app(&fake);
 

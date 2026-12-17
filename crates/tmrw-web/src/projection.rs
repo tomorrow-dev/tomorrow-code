@@ -893,8 +893,10 @@ impl SessionProjection {
             Event::Rewound {
                 head_moved: Some(moved),
                 conversation,
+                code,
                 ..
             } => {
+                self.notice_kept(code.as_ref(), out);
                 self.notice("warn", head_moved_notice(moved), out);
                 if let Ok(Some(prompt)) = conversation {
                     self.rewind_cut(prompt, out);
@@ -902,8 +904,13 @@ impl SessionProjection {
             }
             Event::Rewound {
                 conversation: Ok(Some(prompt)),
+                code,
                 ..
-            } => self.rewind_cut(prompt, out),
+            } => {
+                self.notice_kept(code.as_ref(), out);
+                self.rewind_cut(prompt, out);
+            }
+            Event::Rewound { code, .. } => self.notice_kept(code.as_ref(), out),
             Event::SessionUndone {
                 undo: Ok(tmrw_core::UndoAll::Restored { paths }),
                 ..
@@ -919,7 +926,7 @@ impl SessionProjection {
                 out.push(DetailChange::FilesSet { files: Vec::new() });
             }
             Event::Undone {
-                undo: Ok(tmrw_core::Undo::Restored { paths }),
+                undo: Ok(tmrw_core::Undo::Restored { paths, .. }),
                 ..
             } if !paths.is_empty() && !self.undone_files.is_empty() => {
                 self.files = std::mem::take(&mut self.undone_files);
@@ -1246,6 +1253,23 @@ impl SessionProjection {
             let from = self.turns[at].id.clone();
             self.turns.truncate(at);
             out.push(DetailChange::TurnsCut { from });
+        }
+    }
+
+    /// Names the files a rewind kept because the agent did not change them.
+    fn notice_kept(
+        &mut self,
+        code: Option<&Result<tmrw_core::Undo, tmrw_core::SnapshotError>>,
+        out: &mut Vec<DetailChange>,
+    ) {
+        if let Some(Ok(tmrw_core::Undo::Restored { kept, .. })) = code
+            && !kept.is_empty()
+        {
+            let text = Phrase::new("daemon.rewind_kept")
+                .with(kept.len().to_string())
+                .with(kept.join(", "))
+                .into();
+            self.notice("info", text, out);
         }
     }
 

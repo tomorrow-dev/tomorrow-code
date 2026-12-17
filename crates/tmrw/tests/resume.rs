@@ -19,6 +19,8 @@ enum Reply {
     Sse(String),
     /// The start of an answer, then silence: the process is killed while it streams.
     Stall(String),
+    /// A complete SSE answer, after the pause.
+    Delayed(Duration, String),
 }
 
 struct Server {
@@ -40,7 +42,13 @@ impl Server {
                 let mut socket = stream.unwrap();
                 let body = read_body(&mut socket);
                 seen.lock().unwrap().push(body);
-                let (head, reply, stalled) = match replies.pop_front().expect("a reply is queued") {
+                let mut reply = replies.pop_front().expect("a reply is queued");
+                if let Reply::Delayed(pause, body) = reply {
+                    std::thread::sleep(pause);
+                    reply = Reply::Sse(body);
+                }
+                let (head, reply, stalled) = match reply {
+                    Reply::Delayed(..) => unreachable!("slept above"),
                     Reply::Sse(body) => (
                         format!(
                             "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
@@ -162,6 +170,13 @@ fn text_events(text: &str) -> Vec<Value> {
             "usage": { "output_tokens": 3 } }),
         json!({ "type": "message_stop" }),
     ]
+}
+
+fn delayed(pause: Duration, reply: Reply) -> Reply {
+    match reply {
+        Reply::Sse(body) => Reply::Delayed(pause, body),
+        other => other,
+    }
 }
 
 fn text_reply(text: &str) -> Reply {
@@ -702,6 +717,71 @@ fn a_resumed_interrupted_session_rewinds_the_files_and_keeps_its_history() {
         })
         .collect::<Vec<_>>();
     assert_eq!(ids, ["toolu_killed", "toolu_write", "toolu_edit"]);
+}
+
+#[test]
+fn a_rewind_keeps_what_the_person_changed_during_the_turn() {
+    let env = Env::with(|work| {
+        vec![
+            call_reply(
+                "toolu_write",
+                "Write",
+                json!({ "file_path": work.join("agent.txt"), "content": "agent\n" }),
+            ),
+            delayed(
+                Duration::from_secs(2),
+                tool_use_reply("toolu_bash", "printf x > bash.txt"),
+            ),
+            text_reply("Done."),
+        ]
+    });
+    let work = env.work();
+    std::fs::write(work.join("notes.txt"), "mine\n").unwrap();
+    let mut run = Streamed::start(
+        &env,
+        &[
+            "--allowedTools",
+            "Bash,Write",
+            "--permission-mode",
+            "acceptEdits",
+        ],
+    );
+    run.send(json!({
+        "type": "user", "uuid": "msg-turn",
+        "message": { "role": "user", "content": "change the files" },
+    }));
+    env.server.wait_for_requests(2);
+    std::fs::write(work.join("notes.txt"), "edited-by-me\n").unwrap();
+    std::fs::write(work.join("user-new.txt"), "new\n").unwrap();
+    let result = run.until(|line| line["type"] == "result");
+    assert_eq!(result["result"], "Done.", "{result}");
+
+    run.send(json!({
+        "type": "control_request", "request_id": "rewind-1",
+        "request": { "subtype": "rewind_files", "user_message_id": "msg-turn" },
+    }));
+    let answer = run.until(|line| line["response"]["request_id"] == "rewind-1");
+    run.finish();
+
+    let names = |key: &str| {
+        let mut names = answer["response"]["response"][key]
+            .as_array()
+            .unwrap_or_else(|| panic!("{key}: {answer}"))
+            .iter()
+            .map(|value| value.as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    assert_eq!(names("filesChanged"), ["agent.txt", "bash.txt"], "{answer}");
+    assert_eq!(names("filesKept"), ["notes.txt", "user-new.txt"], "{answer}");
+    assert_eq!(
+        std::fs::read_to_string(work.join("notes.txt")).unwrap(),
+        "edited-by-me\n"
+    );
+    assert!(work.join("user-new.txt").exists());
+    assert!(!work.join("agent.txt").exists());
+    assert!(!work.join("bash.txt").exists());
 }
 
 #[test]

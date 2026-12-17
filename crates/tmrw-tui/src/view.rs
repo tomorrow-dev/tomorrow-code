@@ -4964,6 +4964,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             session_id: session(),
             undo: Ok(tmrw_core::Undo::Restored {
                 paths: vec!["a.rs".into()],
+                kept: Vec::new(),
             }),
         });
         app.apply(Action::Insert('r'));

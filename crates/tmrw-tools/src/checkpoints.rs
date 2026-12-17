@@ -1,7 +1,7 @@
 //! One snapshot of the project before each turn that changes files, and what the user does with
 //! them: take the last such turn back (`/undo`), or look at what changed (`/diff`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -11,7 +11,7 @@ use serde_json::Value;
 use tmrw_provider::{ToolContent, ToolSpec};
 
 use crate::review::{TurnReview, UndoneHunk};
-use crate::shadow::{ShadowError, ShadowRepo};
+use crate::shadow::{Restored, ShadowError, ShadowRepo, ShadowTree};
 use crate::{Failure, OutputLimit, ReportedCall, Tool};
 
 /// How long a tool that changes files waits for the snapshot of its turn before it runs anyway.
@@ -168,13 +168,72 @@ impl Checkpoints {
     }
 
     /// `touched`, with the paths the before-images of `reference` put back.
-    fn with_images(&self, reference: &str, mut touched: Vec<String>) -> Vec<String> {
+    fn with_images(&self, reference: &str, touched: Restored) -> Restored {
+        let (mut restored, kept) = touched.into_parts();
         for path in self.put_back_images(reference) {
-            if !touched.contains(&path) {
-                touched.push(path);
+            if !restored.contains(&path) {
+                restored.push(path);
             }
         }
-        touched
+        Restored::default()
+            .with_restored(restored)
+            .with_kept(kept)
+    }
+
+    /// Notes that the agent changed `paths` in the turn that holds the snapshot: a rewind puts
+    /// these files back and keeps the others. Paths outside the project are ignored; nothing is
+    /// noted while the turn has no snapshot.
+    pub(crate) fn note_agent_change(&self, paths: &[PathBuf]) {
+        let reference = {
+            let state = self.state();
+            match state.snapshot.clone().or_else(|| state.taking.clone()) {
+                Some(reference) => reference,
+                None => return,
+            }
+        };
+        let root = self.repo.work_tree();
+        let relative: Vec<String> = paths
+            .iter()
+            .filter_map(|path| match path.is_absolute() {
+                true => path.strip_prefix(root).ok().map(Path::to_path_buf),
+                false => Some(path.clone()),
+            })
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        let _ = self.repo.note_agent_paths(&reference, &relative);
+    }
+
+    /// Whether the turn has its snapshot: while it is still being taken, the files are not
+    /// read again (the rewind keeps rather than destroys).
+    fn has_reference(&self) -> bool {
+        self.state().snapshot.is_some()
+    }
+
+    /// The files as they are now, within [`SNAPSHOT_WAIT`]; `None` past it or when git fails.
+    async fn tree_now(self: &Arc<Self>) -> Option<ShadowTree> {
+        if !self.has_reference() {
+            return None;
+        }
+        let checkpoints = self.clone();
+        let read = tokio::task::spawn_blocking(move || checkpoints.repo.tree().ok());
+        tokio::time::timeout(SNAPSHOT_WAIT, read)
+            .await
+            .ok()?
+            .ok()
+            .flatten()
+    }
+
+    /// What the agent put back by `references`: the union of the files it changed in them,
+    /// `None` when one of them predates the note (everything is then put back).
+    fn agent_union<'a>(
+        &self,
+        references: impl IntoIterator<Item = &'a String>,
+    ) -> Option<BTreeSet<String>> {
+        let mut union = BTreeSet::new();
+        for reference in references {
+            union.extend(self.repo.agent_paths(reference)?);
+        }
+        Some(union)
     }
 
     /// The snapshot the turn took, by its name: what [`Self::review_of`] and [`Self::revert_in`]
@@ -255,11 +314,14 @@ impl Checkpoints {
     ///
     /// # Errors
     /// The shadow git cannot restore, or no snapshot could be taken.
-    pub fn undo(&self) -> Result<Option<Vec<String>>, ShadowError> {
+    pub fn undo(&self) -> Result<Option<Restored>, ShadowError> {
         let Some(last) = self.references()?.pop() else {
             return Ok(None);
         };
-        let touched = self.repo.restore(&last, &self.undone_reference())?;
+        let agent = self.agent_union([&last]);
+        let touched = self
+            .repo
+            .restore_only(&last, &self.undone_reference(), agent.as_ref())?;
         let touched = self.with_images(&last, touched);
         self.repo.forget(&last)?;
         // The files are back as they were at that snapshot: what was taken back since, from
@@ -274,12 +336,23 @@ impl Checkpoints {
     ///
     /// # Errors
     /// The shadow git cannot restore, or no snapshot could be taken.
-    pub fn restore_since(&self, since_ms: u128) -> Result<Option<Vec<String>>, ShadowError> {
+    pub fn restore_since(&self, since_ms: u128) -> Result<Option<Restored>, ShadowError> {
+        self.restore_later(since_ms, true)
+    }
+
+    fn restore_later(
+        &self,
+        since_ms: u128,
+        agent_only: bool,
+    ) -> Result<Option<Restored>, ShadowError> {
         let later = self.snapshots_since(since_ms)?;
         let Some(first) = later.first() else {
             return Ok(None);
         };
-        let touched = self.repo.restore(first, &self.undone_reference())?;
+        let agent = agent_only.then(|| self.agent_union(&later)).flatten();
+        let touched = self
+            .repo
+            .restore_only(first, &self.undone_reference(), agent.as_ref())?;
         let touched = self.with_images(first, touched);
         for reference in &later {
             self.state().images.remove(reference);
@@ -319,9 +392,9 @@ impl Checkpoints {
         }
         match preview {
             true => self.repo.changed_since(&first).map(SessionUndo::Files),
-            false => self
-                .restore_since(0)
-                .map(|paths| SessionUndo::Files(paths.unwrap_or_default())),
+            false => self.restore_later(0, false).map(|restored| {
+                SessionUndo::Files(restored.map_or_else(Vec::new, |r| r.into_parts().0))
+            }),
         }
     }
 
@@ -561,10 +634,35 @@ impl<T: Tool> Checkpointed<T> {
 
     /// Takes the snapshot of the turn, or keeps the file the tool is to change as it is when
     /// the snapshot is still being taken (the `file_path` of Edit and Write).
-    async fn snapshot(&self, input: &Value) {
+    ///
+    /// The file the input names is the agent's; for any other input the files as they are are
+    /// read, to be compared once the tool is done ([`Self::attribute`]).
+    async fn snapshot(&self, input: &Value) -> Option<ShadowTree> {
         self.checkpoints.ensure_snapshot().await;
-        if let Some(path) = input.get("file_path").and_then(Value::as_str) {
-            self.checkpoints.keep_before_image(Path::new(path));
+        let named = ["file_path", "notebook_path"]
+            .iter()
+            .find_map(|key| input.get(key).and_then(Value::as_str));
+        match named {
+            Some(path) => {
+                if input.get("file_path").is_some() {
+                    self.checkpoints.keep_before_image(Path::new(path));
+                }
+                self.checkpoints.note_agent_change(&[PathBuf::from(path)]);
+                None
+            }
+            None => self.checkpoints.tree_now().await,
+        }
+    }
+
+    /// Notes the files the tool changed, by comparing the files now with `before`.
+    async fn attribute(&self, before: Option<ShadowTree>) {
+        let Some(before) = before else { return };
+        let Some(after) = self.checkpoints.tree_now().await else {
+            return;
+        };
+        if let Ok(changed) = self.checkpoints.repo.changed_between(&before, &after) {
+            let paths: Vec<PathBuf> = changed.into_iter().map(PathBuf::from).collect();
+            self.checkpoints.note_agent_change(&paths);
         }
     }
 }
@@ -584,22 +682,28 @@ impl<T: Tool> Tool for Checkpointed<T> {
 
     fn call(&self, input: Value) -> BoxFuture<'_, Result<String, String>> {
         Box::pin(async move {
-            self.snapshot(&input).await;
-            self.inner.call(input).await
+            let before = self.snapshot(&input).await;
+            let result = self.inner.call(input).await;
+            self.attribute(before).await;
+            result
         })
     }
 
     fn call_content(&self, input: Value) -> BoxFuture<'_, Result<ToolContent, Failure>> {
         Box::pin(async move {
-            self.snapshot(&input).await;
-            self.inner.call_content(input).await
+            let before = self.snapshot(&input).await;
+            let result = self.inner.call_content(input).await;
+            self.attribute(before).await;
+            result
         })
     }
 
     fn call_reported(&self, input: Value) -> ReportedCall<'_> {
         ReportedCall::reported(Box::pin(async move {
-            self.snapshot(&input).await;
-            self.inner.call_reported(input).await
+            let before = self.snapshot(&input).await;
+            let result = self.inner.call_reported(input).await;
+            self.attribute(before).await;
+            result
         }))
     }
 }
@@ -613,6 +717,16 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    /// `undo` as it was before the agent's files were told apart: the snapshots hold no note of
+    /// them, so everything that changed goes back.
+    fn undo_whole(checkpoints: &Checkpoints) -> Option<Vec<String>> {
+        let _ = std::fs::remove_dir_all(checkpoints.repo.git_dir().join("agent-paths"));
+        checkpoints
+            .undo()
+            .unwrap()
+            .map(|restored| restored.restored().to_vec())
+    }
 
     struct Project {
         dir: tempfile::TempDir,
@@ -703,7 +817,7 @@ mod tests {
         project.write("deep/new/created.txt", "new");
         std::fs::remove_file(project.path("deleted.txt")).unwrap();
 
-        let touched = checkpoints.undo().unwrap().unwrap();
+        let touched = undo_whole(&checkpoints).unwrap();
 
         assert_eq!(project.read("changed.txt"), "before");
         assert_eq!(project.read("deleted.txt"), "gone soon");
@@ -766,8 +880,8 @@ mod tests {
             "a file an earlier turn created goes back only from the last turn"
         );
 
-        checkpoints.undo().unwrap();
-        checkpoints.undo().unwrap();
+        undo_whole(&checkpoints);
+        undo_whole(&checkpoints);
         assert!(checkpoints.review_of(Some(&first)).is_err(), "undone");
     }
 
@@ -844,7 +958,7 @@ mod tests {
         project.write("src.txt", "two");
         project.write("secret.env", "changed token");
         let diff = checkpoints.diff_last_turn().unwrap();
-        checkpoints.undo().unwrap();
+        undo_whole(&checkpoints);
 
         assert_eq!(contents(&project.path(".git")), user_git);
         assert!(diff.contains("+two") && !diff.contains("token"), "{diff}");
@@ -884,11 +998,11 @@ mod tests {
             "{session}"
         );
 
-        checkpoints.undo().unwrap();
+        undo_whole(&checkpoints);
         assert_eq!(project.read("f.txt"), "v2");
-        checkpoints.undo().unwrap();
+        undo_whole(&checkpoints);
         assert_eq!(project.read("f.txt"), "v0");
-        assert_eq!(checkpoints.undo().unwrap(), None);
+        assert_eq!(undo_whole(&checkpoints), None);
     }
 
     #[test]
@@ -898,7 +1012,7 @@ mod tests {
         let checkpoints = project.checkpoints("s1");
         checkpoints.begin_turn();
 
-        assert_eq!(checkpoints.undo().unwrap(), None);
+        assert_eq!(undo_whole(&checkpoints), None);
         assert_eq!(checkpoints.diff_session().unwrap(), "");
         assert_eq!(checkpoints.diff_last_turn().unwrap(), "");
     }
@@ -914,8 +1028,8 @@ mod tests {
         first.before_mutation();
         project.write("f.txt", "v1");
 
-        assert_eq!(second.undo().unwrap(), None);
-        assert_eq!(first.undo().unwrap().unwrap(), ["f.txt"]);
+        assert_eq!(undo_whole(&second), None);
+        assert_eq!(undo_whole(&first).unwrap(), ["f.txt"]);
     }
 
     #[test]
@@ -944,7 +1058,7 @@ mod tests {
             project.write(name, "after");
         }
         let diff = checkpoints.diff_last_turn().unwrap();
-        let touched = checkpoints.undo().unwrap().unwrap();
+        let touched = undo_whole(&checkpoints).unwrap();
 
         assert!(diff.contains("+two") && !diff.contains("after"), "{diff}");
         assert_eq!(touched, ["src.txt"]);
@@ -1001,7 +1115,7 @@ mod tests {
         project.write("odd [name]*.bin", &"z".repeat(300));
         project.write("born-big.bin", &"w".repeat(300));
         let diff = checkpoints.diff_last_turn().unwrap();
-        let touched = checkpoints.undo().unwrap().unwrap();
+        let touched = undo_whole(&checkpoints).unwrap();
 
         assert!(diff.contains("+two") && !diff.contains("zzz"), "{diff}");
         assert_eq!(touched, ["small.txt"]);
@@ -1041,17 +1155,17 @@ mod tests {
         project.write("f.txt", "v1");
 
         checkpoints.follow("b");
-        assert_eq!(checkpoints.undo().unwrap(), None, "b has no snapshot yet");
+        assert_eq!(undo_whole(&checkpoints), None, "b has no snapshot yet");
         checkpoints.begin_turn();
         checkpoints.before_mutation();
         project.write("f.txt", "v2");
         assert!(checkpoints.diff_last_turn().unwrap().contains("-v1"));
-        assert_eq!(checkpoints.undo().unwrap().unwrap(), ["f.txt"]);
+        assert_eq!(undo_whole(&checkpoints).unwrap(), ["f.txt"]);
         assert_eq!(project.read("f.txt"), "v1");
 
         checkpoints.follow("a");
         checkpoints.follow("a");
-        assert_eq!(checkpoints.undo().unwrap().unwrap(), ["f.txt"]);
+        assert_eq!(undo_whole(&checkpoints).unwrap(), ["f.txt"]);
         assert_eq!(project.read("f.txt"), "v0");
     }
 
@@ -1066,7 +1180,7 @@ mod tests {
         checkpoints.before_mutation();
         project.write("f.txt", "v1");
         project.write("new.txt", "n");
-        checkpoints.undo().unwrap();
+        undo_whole(&checkpoints);
         assert_eq!(project.read("f.txt"), "v0");
         assert!(!project.path("new.txt").exists());
 
@@ -1127,7 +1241,7 @@ mod tests {
         project.write("scratch.tmp", "two");
         project.write("local-notes.md", "two");
         let diff = checkpoints.diff_last_turn().unwrap();
-        let touched = checkpoints.undo().unwrap().unwrap();
+        let touched = undo_whole(&checkpoints).unwrap();
 
         assert!(diff.contains("+two"), "{diff}");
         assert_eq!(diff.matches("+two").count(), 1, "{diff}");
@@ -1195,9 +1309,104 @@ mod tests {
         tool.call_content(json!({})).await.unwrap();
         assert!(!checkpoints.pending());
 
-        assert_eq!(checkpoints.undo().unwrap().unwrap(), ["f.txt"]);
+        assert_eq!(undo_whole(&checkpoints).unwrap(), ["f.txt"]);
         assert_eq!(project.read("f.txt"), "v0");
-        assert_eq!(checkpoints.undo().unwrap(), None);
+        assert_eq!(undo_whole(&checkpoints), None);
+    }
+
+    /// Writes `content` to `path`; `by_path` says whether the input names the file (Write) or
+    /// not (a command that changes it).
+    struct Writer {
+        by_path: bool,
+    }
+
+    impl Tool for Writer {
+        fn spec(&self) -> ToolSpec {
+            ToolSpec {
+                defer_loading: false,
+                name: "Writer".into(),
+                description: String::new(),
+                input_schema: json!({}),
+            }
+        }
+
+        fn call(&self, input: Value) -> BoxFuture<'_, Result<String, String>> {
+            let path = input["path"].as_str().unwrap().to_owned();
+            Box::pin(async move {
+                std::fs::write(path, "by the agent").unwrap();
+                Ok("done".into())
+            })
+        }
+    }
+
+    fn written(project: &Project, name: &str, by_path: bool) -> Value {
+        let path = project.path(name).to_string_lossy().into_owned();
+        match by_path {
+            true => json!({ "path": path, "file_path": path }),
+            false => json!({ "path": path }),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_rewind_puts_back_what_the_agent_wrote_and_keeps_what_the_person_changed() {
+        let project = Project::new();
+        project.write("b.txt", "b0");
+        let checkpoints = Arc::new(project.checkpoints("s1"));
+        let tool = Checkpointed::new(Writer { by_path: true }, checkpoints.clone());
+
+        checkpoints.begin_turn();
+        tool.call(written(&project, "a.txt", true)).await.unwrap();
+        checkpoints.snapshot_in_order().await;
+        project.write("b.txt", "b-by-me");
+        project.write("c.txt", "c-by-me");
+
+        let restored = checkpoints.restore_since(0).unwrap().unwrap();
+        assert_eq!(restored.restored(), ["a.txt"]);
+        let mut kept = restored.kept().to_vec();
+        kept.sort();
+        assert_eq!(kept, ["b.txt", "c.txt"]);
+        assert!(!project.path("a.txt").exists());
+        assert_eq!(project.read("b.txt"), "b-by-me");
+        assert_eq!(project.read("c.txt"), "c-by-me");
+    }
+
+    #[tokio::test]
+    async fn a_command_that_changes_files_is_put_back_by_its_tree_diff() {
+        let project = Project::new();
+        project.write("keep.txt", "k0");
+        let checkpoints = Arc::new(project.checkpoints("s1"));
+        let tool = Checkpointed::new(Writer { by_path: false }, checkpoints.clone());
+
+        checkpoints.begin_turn();
+        tool.call(written(&project, "d.txt", false)).await.unwrap();
+        checkpoints.snapshot_in_order().await;
+        project.write("keep.txt", "k-by-me");
+
+        let restored = checkpoints.restore_since(0).unwrap().unwrap();
+        assert_eq!(restored.restored(), ["d.txt"]);
+        assert_eq!(restored.kept(), ["keep.txt"]);
+        assert!(!project.path("d.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn a_snapshot_without_agent_paths_is_restored_whole() {
+        let project = Project::new();
+        project.write("b.txt", "b0");
+        let checkpoints = Arc::new(project.checkpoints("s1"));
+        let tool = Checkpointed::new(Writer { by_path: true }, checkpoints.clone());
+
+        checkpoints.begin_turn();
+        tool.call(written(&project, "a.txt", true)).await.unwrap();
+        checkpoints.snapshot_in_order().await;
+        project.write("b.txt", "b-by-me");
+        std::fs::remove_dir_all(checkpoints.repo.git_dir().join("agent-paths")).unwrap();
+
+        let restored = checkpoints.restore_since(0).unwrap().unwrap();
+        let mut back = restored.restored().to_vec();
+        back.sort();
+        assert_eq!(back, ["a.txt", "b.txt"]);
+        assert!(restored.kept().is_empty());
+        assert_eq!(project.read("b.txt"), "b0");
     }
 
     #[tokio::test]
@@ -1241,7 +1450,7 @@ mod tests {
         let kept = checkpoints.state().images.remove(&taking).unwrap();
         checkpoints.state().images.insert(reference, kept);
 
-        let mut touched = checkpoints.undo().unwrap().unwrap();
+        let mut touched = undo_whole(&checkpoints).unwrap();
         touched.sort();
         assert_eq!(touched, ["f.txt", "new.txt"]);
         assert_eq!(project.read("f.txt"), "before");

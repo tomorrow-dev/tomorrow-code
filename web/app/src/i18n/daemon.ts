@@ -58,6 +58,7 @@ export const fr = {
   "daemon.compaction_failed": "Compaction échouée : {0}",
   "daemon.stream_restarted": "{0} : requête relancée",
   "daemon.undone_all": "{0} modification(s) annulée(s)",
+  "daemon.rewind_kept": "{0} fichier(s) modifié(s) hors de l'agent gardé(s) : {1}",
   "daemon.undo_nothing": "Rien à annuler : cette session n'a modifié aucun fichier.",
   "daemon.undo_local_commits":
     "Tout annuler ? Les fichiers reviennent comme avant la session. Tes commits locaux faits depuis ({0}) restent en place.",
@@ -151,6 +152,7 @@ export const en: typeof fr = {
   "daemon.compaction_failed": "Compaction failed: {0}",
   "daemon.stream_restarted": "{0}: request sent again",
   "daemon.undone_all": "{0} change(s) undone",
+  "daemon.rewind_kept": "Kept {0} file(s) changed outside the agent: {1}",
   "daemon.undo_nothing": "Nothing to undo: this session changed no file.",
   "daemon.undo_local_commits":
     "Undo all? The files go back as they were before the session. Your local commits made since ({0}) stay in place.",

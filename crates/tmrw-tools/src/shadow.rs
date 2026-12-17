@@ -8,6 +8,7 @@
 //! output ([`DEFAULT_EXCLUDES`], in the `info/exclude` of its own `GIT_DIR`) and the files bigger
 //! than a limit.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::fs::{DirBuilder, OpenOptions, Permissions};
 use std::io::Write as _;
@@ -122,6 +123,40 @@ enum GlobalIgnore {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShadowTree(String);
 
+/// What a restore did: the files it put back, and the ones it left because the agent did not
+/// change them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Restored {
+    restored: Vec<String>,
+    kept: Vec<String>,
+}
+
+impl Restored {
+    pub fn restored(&self) -> &[String] {
+        &self.restored
+    }
+
+    pub fn kept(&self) -> &[String] {
+        &self.kept
+    }
+
+    pub fn into_parts(self) -> (Vec<String>, Vec<String>) {
+        (self.restored, self.kept)
+    }
+
+    /// The same, with `kept` as the files left.
+    pub fn with_kept(mut self, kept: Vec<String>) -> Self {
+        self.kept = kept;
+        self
+    }
+
+    /// The same, with `restored` as the files put back.
+    pub fn with_restored(mut self, restored: Vec<String>) -> Self {
+        self.restored = restored;
+        self
+    }
+}
+
 /// The shadow repository of one project. Nothing is created until the first snapshot.
 #[derive(Debug, Clone)]
 pub struct ShadowRepo {
@@ -222,8 +257,80 @@ impl ShadowRepo {
             let tree = self.current_tree()?;
             self.commit(&tree, reference, message)?;
             self.collect_garbage();
-            Ok(())
+            self.begin_agent_paths(reference)
         })
+    }
+
+    fn agent_paths_file(&self, reference: &str) -> PathBuf {
+        self.git_dir
+            .join("agent-paths")
+            .join(reference.replace('/', "_"))
+    }
+
+    fn begin_agent_paths(&self, reference: &str) -> Result<(), ShadowError> {
+        let file = self.agent_paths_file(reference);
+        let write = || -> std::io::Result<()> {
+            if let Some(dir) = file.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(&file, "")
+        };
+        write().map_err(|error| ShadowError::new(format!("cannot note agent paths: {error}")))
+    }
+
+    /// Notes that the agent changed `paths` (relative to the project) in the turn of
+    /// `reference`: a restore of it puts back these files only. Nothing is noted for a
+    /// snapshot that does not exist.
+    ///
+    /// # Errors
+    /// The note cannot be written.
+    pub fn note_agent_paths(&self, reference: &str, paths: &[String]) -> Result<(), ShadowError> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        self.locked(|| {
+            let file = self.agent_paths_file(reference);
+            if !file.exists() {
+                return Ok(());
+            }
+            let mut lines = paths.join("\n");
+            lines.push('\n');
+            let mut out = OpenOptions::new()
+                .append(true)
+                .open(&file)
+                .map_err(|error| ShadowError::new(format!("cannot note agent paths: {error}")))?;
+            std::io::Write::write_all(&mut out, lines.as_bytes())
+                .map_err(|error| ShadowError::new(format!("cannot note agent paths: {error}")))
+        })
+    }
+
+    /// The files the agent changed in the turn of `reference`; `None` when the snapshot predates
+    /// the note (it is then restored whole).
+    pub fn agent_paths(&self, reference: &str) -> Option<BTreeSet<String>> {
+        let content = std::fs::read_to_string(self.agent_paths_file(reference)).ok()?;
+        Some(
+            content
+                .lines()
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
+                .collect(),
+        )
+    }
+
+    /// The files that differ between two trees.
+    ///
+    /// # Errors
+    /// Git cannot read the repository.
+    pub fn changed_between(
+        &self,
+        from: &ShadowTree,
+        to: &ShadowTree,
+    ) -> Result<Vec<String>, ShadowError> {
+        Ok(self
+            .changes(&from.0, &to.0)?
+            .into_iter()
+            .map(|change| change.path)
+            .collect())
     }
 
     /// The commit the user's own repository has checked out (`HEAD`), when the project is one.
@@ -425,7 +532,10 @@ impl ShadowRepo {
     /// # Errors
     /// Git cannot write the repository.
     pub fn forget(&self, reference: &str) -> Result<(), ShadowError> {
-        self.locked(|| self.run(&["update-ref", "-d", reference], None).map(drop))
+        self.locked(|| {
+            let _ = std::fs::remove_file(self.agent_paths_file(reference));
+            self.run(&["update-ref", "-d", reference], None).map(drop)
+        })
     }
 
     /// Puts the files back as `reference` holds them: a file changed or deleted since comes back,
@@ -439,13 +549,33 @@ impl ShadowRepo {
     /// Git cannot read the repository, or a file cannot be put back. Nothing is put back when the
     /// files as they are cannot be recorded.
     pub fn restore(&self, reference: &str, keep_as: &str) -> Result<Vec<String>, ShadowError> {
+        self.restore_only(reference, keep_as, None)
+            .map(|restored| restored.restored)
+    }
+
+    /// [`Self::restore`], but only the files of `agent` when given: the other changes are left
+    /// as they are and named in [`Restored::kept`].
+    ///
+    /// # Errors
+    /// As [`Self::restore`].
+    pub fn restore_only(
+        &self,
+        reference: &str,
+        keep_as: &str,
+        agent: Option<&BTreeSet<String>>,
+    ) -> Result<Restored, ShadowError> {
         self.locked(|| {
             let target = self.tree_of(reference)?;
             let now = self.current_tree()?;
             self.commit(&now, keep_as, "tmrw snapshot before a restore")?;
             let mut created = Vec::new();
             let mut back = Vec::new();
+            let mut kept = Vec::new();
             for change in self.changes(&target, &now)? {
+                if agent.is_some_and(|agent| !agent.contains(&change.path)) {
+                    kept.push(change.path);
+                    continue;
+                }
                 match change.kind {
                     Kind::Added => created.push(change.path),
                     Kind::Other => back.push(change.path),
@@ -470,7 +600,10 @@ impl ShadowRepo {
             for path in &created {
                 self.remove(path)?;
             }
-            Ok(back.into_iter().chain(created).collect())
+            Ok(Restored {
+                restored: back.into_iter().chain(created).collect(),
+                kept,
+            })
         })
     }
 

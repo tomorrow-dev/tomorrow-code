@@ -1644,7 +1644,10 @@ impl DaemonBackend {
             &id,
             tmrw_core::Event::Undone {
                 session_id: SessionId(id.clone()),
-                undo: Ok(tmrw_core::Undo::Restored { paths }),
+                undo: Ok(tmrw_core::Undo::Restored {
+                    paths,
+                    kept: Vec::new(),
+                }),
             },
         );
         Ok(None)

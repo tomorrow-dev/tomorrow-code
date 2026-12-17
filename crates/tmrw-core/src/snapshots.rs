@@ -28,8 +28,12 @@ pub enum Undo {
     /// No turn changed files.
     Nothing,
     /// The files are back as they were; the paths it touched (none when the turn left them as
-    /// they were).
-    Restored { paths: Vec<String> },
+    /// they were). `kept` names the files changed outside the agent, which were left as they are.
+    Restored {
+        paths: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        kept: Vec<String>,
+    },
 }
 
 /// What undoing the whole session came to.
@@ -154,7 +158,10 @@ impl Snapshots {
     pub(crate) async fn undo(&self) -> Event {
         let undo = self
             .blocking(|checkpoints| match checkpoints.undo() {
-                Ok(Some(paths)) => Ok(Undo::Restored { paths }),
+                Ok(Some(restored)) => {
+                    let (paths, kept) = restored.into_parts();
+                    Ok(Undo::Restored { paths, kept })
+                }
                 Ok(None) => Ok(Undo::Nothing),
                 Err(error) => Err(error.to_string()),
             })
@@ -169,7 +176,10 @@ impl Snapshots {
     pub(crate) async fn redo(&self) -> Event {
         let undo = self
             .blocking(|checkpoints| match checkpoints.redo() {
-                Ok(Some(paths)) => Ok(Undo::Restored { paths }),
+                Ok(Some(paths)) => Ok(Undo::Restored {
+                    paths,
+                    kept: Vec::new(),
+                }),
                 Ok(None) => Ok(Undo::Nothing),
                 Err(error) => Err(error.to_string()),
             })
@@ -214,7 +224,10 @@ impl Snapshots {
             .blocking(move |checkpoints| {
                 let moved = checkpoints.head_moved_since(since);
                 match checkpoints.restore_since(since) {
-                    Ok(Some(paths)) => Ok((Undo::Restored { paths }, moved)),
+                    Ok(Some(restored)) => {
+                        let (paths, kept) = restored.into_parts();
+                        Ok((Undo::Restored { paths, kept }, moved))
+                    }
                     Ok(None) => Ok((Undo::Nothing, None)),
                     Err(error) => Err(error.to_string()),
                 }
@@ -406,7 +419,8 @@ mod tests {
         assert_eq!(
             undone(snapshots.undo().await),
             Ok(Undo::Restored {
-                paths: vec!["f.txt".into()]
+                paths: vec!["f.txt".into()],
+                kept: Vec::new()
             })
         );
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "before");

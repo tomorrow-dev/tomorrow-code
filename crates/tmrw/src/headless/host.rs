@@ -223,8 +223,12 @@ impl<'a> Host<'a> {
             return Ok(());
         };
         let answer = match code {
-            Some(Ok(tmrw_core::Undo::Restored { paths })) => {
-                json!({ "canRewind": true, "filesChanged": paths })
+            Some(Ok(tmrw_core::Undo::Restored { paths, kept })) => {
+                let mut answer = json!({ "canRewind": true, "filesChanged": paths });
+                if !kept.is_empty() {
+                    answer["filesKept"] = json!(kept);
+                }
+                answer
             }
             Some(Ok(tmrw_core::Undo::Nothing)) | None => {
                 json!({ "canRewind": true, "filesChanged": [] })
