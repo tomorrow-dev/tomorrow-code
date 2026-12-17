@@ -17,6 +17,7 @@ import { say, t } from "../../i18n";
 import { Code } from "../../rich";
 import { navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
+import { type Waiting, waitingForYou } from "../../shell/scope";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
@@ -27,7 +28,6 @@ import {
   onScreen,
   openDecision,
   reviewing,
-  reviewScope,
   setOpenDecision,
   setReviewing,
   setReviewScope,
@@ -43,6 +43,10 @@ function projectName(path: string | null | undefined): string | null {
 }
 const SEND_BACK = "send_back";
 const SHOWN = 3;
+
+/** Whether the walk settles `w` on its screen; the rest is only opened on its own page. */
+const settledHere = (w: Waiting): w is Extract<Waiting, { kind: "decision" }> =>
+  w.kind === "decision" && onScreen(w.d);
 
 /** The other answers a decision offers: the options of a question after the recommended one. */
 function others(d: Decision): string[] {
@@ -123,25 +127,30 @@ export default function DecisionScreen() {
   let ok: HTMLButtonElement | undefined;
 
   const waiting = createMemo(() =>
-    reviewing()
-      ? queue().filter(
-          (d) =>
-            asksYou(d) &&
-            onScreen(d) &&
-            !isLeaving(d.id) &&
-            (reviewScope() === null || (d.project ?? "") === reviewScope()),
-        )
-      : queue().filter((d) => d.id === openDecision() && asksYou(d) && !isLeaving(d.id)),
+    queue().filter((d) => d.id === openDecision() && asksYou(d) && !isLeaving(d.id)),
   );
-  // The walk: the questions as they stood when it began, the answers staged until "Apply".
-  const [items] = createSignal<Decision[]>(reviewing() ? waiting() : []);
+  // The walk: everything the home counts as it stood when it began, the answers staged until "Apply".
+  const [entries] = createSignal<Waiting[]>(
+    reviewing() ? waitingForYou().filter((w) => w.kind !== "decision" || !isLeaving(w.d.id)) : [],
+  );
+  const items = () => entries().flatMap((w) => (settledHere(w) ? [w.d] : []));
+  const [opened, setOpened] = createSignal<Waiting[]>([]);
   const [index, setIndex] = createSignal(0);
   // The question shown inside a framing, which asks several one screen at a time.
   const [qi, setQi] = createSignal(0);
   const [staged, setStaged] = createSignal<Record<string, Staged>>({});
-  const total = () => items().length;
+  const total = () => (reviewing() ? entries().length : 0);
+  const entry = () => (reviewing() ? entries()[index()] : undefined);
   const summary = () => reviewing() && index() >= total() && applied() === null;
-  const current = () => (reviewing() ? items()[index()] : waiting()[0]);
+  const current = () => {
+    const w = entry();
+    return reviewing() ? (w && settledHere(w) ? w.d : undefined) : waiting()[0];
+  };
+  /** The entry on screen that is settled on its page: only « Open » and « Skip » are offered. */
+  const pageOnly = () => {
+    const w = entry();
+    return w && !settledHere(w) ? w : undefined;
+  };
   // What is on screen waits: the question shown, and in a walk those already answered, staged until « Apply ».
   holdWhileRead(() =>
     reviewing()
@@ -149,7 +158,12 @@ export default function DecisionScreen() {
       : waiting().slice(0, 1),
   );
   const acceptable = () =>
-    (reviewing() ? items().slice(index()) : waiting()).filter((d) => !d.outside_envelope);
+    (reviewing()
+      ? entries()
+          .slice(index())
+          .flatMap((w) => (settledHere(w) ? [w.d] : []))
+      : waiting()
+    ).filter((d) => !d.outside_envelope);
   const close = () => {
     setReviewing(false);
     setReviewScope(null);
@@ -226,7 +240,7 @@ export default function DecisionScreen() {
     reset();
   };
   const change = (d: Decision) => {
-    setIndex(items().indexOf(d));
+    setIndex(entries().findIndex((w) => w.kind === "decision" && w.d === d));
     setChanging(true);
     setMode("other");
     setPick(null);
@@ -254,6 +268,8 @@ export default function DecisionScreen() {
     }));
     settleAnswers(list.filter((a) => a.later || !framing(a.d)));
     for (const a of list) if (!a.later && framing(a.d)) answer(a.d);
+    const first = opened()[0];
+    if (first) return openNow(first);
     setApplied({ n: list.filter((a) => !a.later).length, later: list.filter((a) => a.later).length });
   };
 
@@ -323,14 +339,33 @@ export default function DecisionScreen() {
     Math.max(
       1,
       Math.round(
-        items()
+        entries()
           .slice(index())
-          .reduce((s, d) => s + d.estimate_secs, 0) / 60,
+          .reduce((s, w) => s + (w.kind === "decision" ? w.d.estimate_secs : 0), 0) / 60,
       ),
     );
   const canBack = () => applied() === null && (mode() === "other" || (reviewing() && index() > 0));
-  const projectLine = (d: Decision | undefined) =>
-    d?.project ? d.project.split("/").pop() : t("drawer.all_projects");
+  const projectLine = () => {
+    const w = entry();
+    const p = w ? (w.kind === "decision" ? w.d.project : w.i.project) : current()?.project;
+    return p ? p.split("/").pop() : t("drawer.all_projects");
+  };
+  const titleOf = (w: Waiting) => (w.kind === "decision" ? decisionTitle(w.d) : w.i.title);
+  /** « Open »: the entry is settled on its own page once the walk is applied; the walk goes on. */
+  const openLater = (w: Waiting) => {
+    setOpened([...opened(), w]);
+    setIndex(index() + 1);
+    reset();
+  };
+  const skip = () => {
+    setIndex(index() + 1);
+    reset();
+  };
+  const openNow = (w: Waiting) => {
+    close();
+    if (w.kind === "decision") setOpenDecision(w.d.id);
+    else navigate(`/work?item=${encodeURIComponent(w.i.id)}`, { project: w.i.project });
+  };
   const ready = () => loadState() === "ready";
   /** The title of the screen: the question of a framing on screen, whole, which its answers then do not repeat. */
   const asked = (d: Decision) => {
@@ -354,7 +389,7 @@ export default function DecisionScreen() {
               <Icon name="left" />
             </button>
           </Show>
-          <b class="ds-proj">{projectLine(current())}</b>
+          <b class="ds-proj">{projectLine()}</b>
           <span class="sp" />
           <Show when={reviewing() && !summary() && applied() === null && acceptable().length > 1}>
             <button
@@ -435,6 +470,9 @@ export default function DecisionScreen() {
           <div class="ds-b">
             <h2 class="ds-q">{t("decide.summary_title")}</h2>
             <p class="ds-ctx">{t("decide.sub", { n: answered().length })}</p>
+            <Show when={opened().length > 0}>
+              <p class="ds-ctx">{t("ds.opened", { n: opened().length })}</p>
+            </Show>
             <For each={group("accepted")}>
               {(list) => (
                 <section class="ds-grp">
@@ -513,16 +551,37 @@ export default function DecisionScreen() {
               class="btn primary"
               type="button"
               ref={ok}
-              disabled={answered().length === 0}
+              disabled={answered().length === 0 && opened().length === 0}
               onClick={apply}
             >
-              {t(answered().length === 1 ? "decide.apply_1" : "decide.apply_n", { n: answered().length })}
+              {answered().length === 0
+                ? t("ds.open")
+                : t(answered().length === 1 ? "decide.apply_1" : "decide.apply_n", { n: answered().length })}
             </button>
             <button class="btn ghost" type="button" onClick={close}>
               {t("decide.cancel_none")}
             </button>
             <small class="ds-ctx">{t("decide.undo_note")}</small>
           </footer>
+        </Show>
+        <Show when={!summary() && applied() === null && ready() && pageOnly()}>
+          {(w) => (
+            <>
+              <div class="ds-b">
+                <h2 class="ds-q">
+                  <Code text={titleOf(w())} />
+                </h2>
+              </div>
+              <footer class="ds-f ds-f2">
+                <button class="btn primary" type="button" ref={ok} onClick={() => openLater(w())}>
+                  {t("ds.open")}
+                </button>
+                <button class="btn ghost" type="button" onClick={skip}>
+                  {t("ds.skip")}
+                </button>
+              </footer>
+            </>
+          )}
         </Show>
         <Show when={!summary() && applied() === null && ready() && current()}>
           {(d) => (

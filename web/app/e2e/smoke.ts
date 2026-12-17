@@ -81,6 +81,18 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
   const workCount = Number(await evaluate("document.querySelector('.wk-yours-t .muted')?.textContent ?? 0"));
   if (workCount !== railCount)
     throw new Error(`À toi compte ${workCount} sur Travail, ${railCount} dans le menu`);
+  // « Décider » walks everything the home counts: « 1 sur N » says the same N as its title.
+  await navigate("/");
+  await until("document.querySelector('.hm-you .hm-h button')");
+  const homeN = Number(
+    String(await evaluate("document.querySelector('.hm-you h2')?.textContent ?? ''")).match(/\d+/)?.[0] ?? 1,
+  );
+  await evaluate("document.querySelector('.hm-you .hm-h button')?.click()");
+  await until("document.querySelector('.ds')");
+  const walk = String(await evaluate("document.querySelector('.ds-prog .num')?.textContent ?? ''"));
+  if (homeN > 1 && !walk.endsWith(` ${homeN}`.replace(" ", " sur ")) && !walk.endsWith(`of ${homeN}`))
+    throw new Error(`le parcours dit « ${walk} », l'accueil compte ${homeN}`);
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
   // Sessions page and the live session page.
   await navigate("/sessions");
   if (Number(await evaluate("document.querySelectorAll('.pg-sessions .ui-row').length")) < 5)

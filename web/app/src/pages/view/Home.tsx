@@ -212,15 +212,9 @@ export default function Home(props: { week: Week | null }) {
     navigate(`/work?item=${encodeURIComponent(i.id)}`, { project: i.project });
   /** « Décider »: the questions of the inbox one after the other, else the first work to validate. */
   const decide = () => {
-    const first = mine()[0];
-    if (first && mine().some(onScreen)) {
-      setReviewScope(null);
-      setReviewing(true);
-    } else if (first) setOpenDecision(first.id);
-    else {
-      const item = toReview()[0];
-      if (item) review(item);
-    }
+    if (waiting() === 0) return;
+    setReviewScope(null);
+    setReviewing(true);
   };
   /** « 1 autre t'attend » opens that one; several walk through the questions. */
   const more = () => {
