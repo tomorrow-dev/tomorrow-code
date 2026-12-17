@@ -6,6 +6,7 @@
 //! without one for the rest of the session when the API cannot thread it.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
@@ -21,6 +22,8 @@ pub(crate) const BETA: &str = "message-threads-2026-08-12";
 #[derive(Debug)]
 pub(crate) struct Threads {
     enabled: bool,
+    /// The API refused the beta of the threads itself: no session threads any more.
+    refused_beta: AtomicBool,
     sessions: Mutex<HashMap<String, Session>>,
 }
 
@@ -40,13 +43,20 @@ struct Head {
     /// The last message the request sent, to tell a history rewritten since (a compaction, a
     /// rewind) from one that only grew.
     last_sent: SharedMessage,
+    /// The betas the thread was created with: a thread keeps them, a continue carries the same.
+    betas: Vec<&'static str>,
 }
 
 /// How a request goes out.
 #[derive(Debug, Clone)]
 pub(crate) enum Step {
     Create,
-    Continue { previous_id: String, from: usize },
+    Continue {
+        previous_id: String,
+        from: usize,
+        /// The betas of the create the thread started from.
+        betas: Vec<&'static str>,
+    },
 }
 
 impl Step {
@@ -64,7 +74,21 @@ impl Step {
             Self::Create => {
                 prepare_with(request, oauth, refused, Some(json!({ "type": "create" })))
             }
-            Self::Continue { previous_id, from } => {
+            Self::Continue {
+                previous_id,
+                from,
+                betas,
+            } => {
+                // The cache reads the whole conversation the thread holds: the tracker compares
+                // it, and the features come from it, not from the slice sent.
+                let whole = prepare_with(request, oauth, refused, None);
+                if sorted(whole.betas()) != sorted(betas.clone()) {
+                    tracing::info!(
+                        target: "tmrw_provider::threads",
+                        "beta set changed: the thread starts over"
+                    );
+                    return Self::Create.prepare(request, oauth, refused);
+                }
                 let new: Transcript = request
                     .messages
                     .messages()
@@ -81,13 +105,19 @@ impl Step {
                 let thread = json!({ "type": "continue", "previous_message_id": previous_id });
                 // `oauth` only moves the system prompt into the first message: none here.
                 let mut prepared = prepare_with(&tail, false, refused, Some(thread));
-                // The cache reads the whole conversation the thread holds: the tracker compares
-                // it, not the slice sent, with the previous turn.
-                prepared.turn = prepare_with(request, oauth, refused, None).turn;
+                prepared.turn = whole.turn;
+                prepared.features = whole.features;
                 prepared
             }
         }
     }
+}
+
+/// `betas` without the beta of the threads, in a fixed order.
+fn sorted(mut betas: Vec<&'static str>) -> Vec<&'static str> {
+    betas.retain(|beta| *beta != BETA);
+    betas.sort_unstable();
+    betas
 }
 
 /// What a sent request leaves to record once the response says its id.
@@ -98,9 +128,16 @@ pub(crate) struct Pending {
     last_sent: Option<SharedMessage>,
     step: Option<&'static str>,
     sent_at: Instant,
+    betas: Vec<&'static str>,
 }
 
 impl Pending {
+    /// The betas the request went out with.
+    pub(crate) fn sent_with(mut self, betas: Vec<&'static str>) -> Self {
+        self.betas = betas;
+        self
+    }
+
     /// Records the response as the head of the thread, and logs the time to its first event.
     /// Returns the session whose head it recorded.
     pub(crate) fn started(self, threads: &Threads, id: Option<&str>) -> Option<String> {
@@ -119,6 +156,7 @@ impl Pending {
             previous_id: id.to_owned(),
             held: self.held,
             last_sent,
+            betas: self.betas,
         });
         Some(key)
     }
@@ -133,6 +171,7 @@ impl Threads {
     pub(crate) fn new(enabled: bool) -> Self {
         Self {
             enabled,
+            refused_beta: AtomicBool::new(false),
             sessions: Mutex::new(HashMap::new()),
         }
     }
@@ -160,6 +199,7 @@ impl Threads {
             true => Step::Continue {
                 previous_id: head.previous_id.clone(),
                 from: head.held,
+                betas: head.betas.clone(),
             },
             false => Step::Create,
         })
@@ -173,6 +213,7 @@ impl Threads {
             last_sent: request.messages.last().cloned(),
             step: step.map(Step::name),
             sent_at: Instant::now(),
+            betas: Vec::new(),
         }
     }
 
@@ -208,8 +249,22 @@ impl Threads {
         }
     }
 
+    /// Whether `message`, a 400, refuses the beta of the threads. It does: the threads go off for
+    /// every session, since the API will not take the header.
+    pub(crate) fn beta_refused(&self, message: &str) -> bool {
+        let refused = message.to_ascii_lowercase().contains(BETA);
+        if refused && !self.refused_beta.swap(true, Ordering::Relaxed) {
+            tracing::warn!(
+                target: "tmrw_provider::threads",
+                "the API refused the beta of the threads: off for every session"
+            );
+        }
+        refused
+    }
+
     fn key<'a>(&self, request: &'a Request) -> Option<&'a str> {
         let eligible = self.enabled
+            && !self.refused_beta.load(Ordering::Relaxed)
             && !request.prewarm
             && matches!(request.compaction, Compaction::Off)
             && request.clearing.is_empty()
@@ -231,7 +286,7 @@ pub(crate) fn error_code(body: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ContentBlock, Message, Role, ToolSpec};
+    use crate::{ContentBlock, Effort, Message, Role, SystemNotice, ToolSpec};
 
     fn message(role: Role, text: &str) -> SharedMessage {
         SharedMessage::new(&Message {
@@ -268,11 +323,14 @@ mod tests {
         let first = request(vec![message(Role::User, "hi")]);
         let step = threads.step(&first).unwrap();
         assert!(matches!(step, Step::Create));
-        let created = body(step.prepare(&first, false, &[]));
+        let prepared = step.prepare(&first, false, &[]);
+        let betas = prepared.betas();
+        let created = body(prepared);
         assert_eq!(created["thread"]["type"], "create");
         assert!(created["tools"].is_array());
         threads
             .pending(&first, Some(&step))
+            .sent_with(betas)
             .started(&threads, Some("msg_1"));
 
         let second = request(vec![
@@ -315,6 +373,7 @@ mod tests {
         let continued = Step::Continue {
             previous_id: "msg_1".into(),
             from: 2,
+            betas: Vec::new(),
         };
         assert!(matches!(
             threads.refused(&compacted, &continued, "thread_not_found"),
@@ -362,5 +421,92 @@ mod tests {
             ..request(vec![])
         };
         assert!(Threads::new(true).step(&compacting).is_none());
+    }
+
+    #[test]
+    fn a_refused_beta_turns_the_threads_off_for_every_session() {
+        let threads = Threads::new(true);
+        assert!(matches!(threads.step(&request(vec![])), Some(Step::Create)));
+        assert!(!threads.beta_refused("Unexpected value(s) `compact-2026-01-12`"));
+        assert!(threads.beta_refused(
+            "Unexpected value(s) `message-threads-2026-08-12` for the `anthropic-beta` header"
+        ));
+        let other = Request {
+            cache_key: Some("other".into()),
+            ..request(vec![])
+        };
+        assert!(threads.step(&request(vec![])).is_none());
+        assert!(threads.step(&other).is_none());
+    }
+
+    fn created(threads: &Threads, first: &Request) -> Vec<&'static str> {
+        let step = threads.step(first).unwrap();
+        let betas = step.prepare(first, true, &[]).betas();
+        threads
+            .pending(first, Some(&step))
+            .sent_with(betas.clone())
+            .started(threads, Some("msg_1"));
+        betas
+    }
+
+    fn system(blocks: Vec<ContentBlock>) -> SharedMessage {
+        SharedMessage::new(&Message {
+            role: Role::System,
+            content: blocks,
+        })
+    }
+
+    fn grown(mut messages: Vec<SharedMessage>, next: SharedMessage) -> Vec<SharedMessage> {
+        messages.push(message(Role::Assistant, "hello"));
+        messages.push(next);
+        messages
+    }
+
+    #[test]
+    fn a_continue_keeps_the_betas_of_its_create_when_its_slice_lost_the_notice() {
+        let threads = Threads::new(true);
+        let base = vec![
+            message(Role::User, "hi"),
+            system(SystemNotice::effort(Effort::High).message().content),
+            message(Role::User, "go"),
+        ];
+        let betas = created(&threads, &request(base.clone()));
+        assert!(betas.contains(&crate::context_management::EFFORT_MESSAGES_BETA));
+
+        let second = request(grown(base, message(Role::User, "more")));
+        let step = threads.step(&second).unwrap();
+        assert!(matches!(step, Step::Continue { .. }));
+        let prepared = step.prepare(&second, true, &[]);
+        assert_eq!(
+            body(step.prepare(&second, true, &[]))["thread"]["type"],
+            "continue"
+        );
+        assert_eq!(sorted(prepared.betas()), sorted(betas));
+    }
+
+    #[test]
+    fn a_new_notice_that_changes_the_betas_starts_a_new_thread() {
+        let threads = Threads::new(true);
+        let base = vec![message(Role::User, "hi")];
+        created(&threads, &request(base.clone()));
+
+        let reminder = vec![
+            ContentBlock::MessageOptions {
+                clear_at: Some(crate::ClearAt::NextUserMessage),
+                effort: None,
+            },
+            ContentBlock::text("Look at the diff first."),
+        ];
+        let mut messages = grown(base, system(reminder));
+        messages.push(message(Role::User, "more"));
+        let second = request(messages);
+        let step = threads.step(&second).unwrap();
+        assert!(matches!(step, Step::Continue { .. }));
+        let prepared = step.prepare(&second, true, &[]);
+        assert!(prepared.betas().contains(&BETA));
+        assert_eq!(
+            body(step.prepare(&second, true, &[]))["thread"]["type"],
+            "create"
+        );
     }
 }

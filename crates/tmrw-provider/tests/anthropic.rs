@@ -1526,3 +1526,61 @@ async fn a_compaction_block_the_api_wrote_goes_back_as_it_came() {
     );
     assert_eq!(sent["content"][1]["text"], "On it.");
 }
+
+#[tokio::test]
+async fn a_refused_thread_beta_goes_out_again_without_a_thread() {
+    let server = TestServer::start(vec![
+        Reply::api_error(
+            400,
+            "invalid_request_error",
+            "Unexpected value(s) `message-threads-2026-08-12` for the `anthropic-beta` header",
+        ),
+        Reply::sse(TOOLS_SSE),
+        Reply::sse(TOOLS_SSE),
+    ])
+    .await;
+    let dir = TempDir::new();
+    let mut config = config(&server, &dir);
+    config.message_threads = true;
+    write_fork(&config, "fork-access", "fork-refresh", FAR, 0o600);
+    let provider = AnthropicProvider::with_config(config);
+    let threaded = Request {
+        cache_key: Some("session".into()),
+        ..request()
+    };
+
+    let first: Vec<_> = provider.stream(threaded.clone()).collect().await;
+    let second: Vec<_> = provider.stream(threaded).collect().await;
+
+    for events in [&first, &second] {
+        assert!(events.iter().all(Result::is_ok), "{events:?}");
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, Ok(StreamEvent::Declined { .. })))
+        );
+    }
+    let sent = server.requests();
+    assert_eq!(sent.len(), 3, "one refusal, then no thread for anyone");
+    assert!(sent[0].body.contains("\"thread\""));
+    assert!(
+        betas(&sent[0])
+            .iter()
+            .any(|beta| beta.starts_with("message-threads"))
+    );
+    for after in &sent[1..] {
+        assert!(!after.body.contains("\"thread\""));
+        assert!(
+            !betas(after)
+                .iter()
+                .any(|beta| beta.starts_with("message-threads"))
+        );
+    }
+    let others = |sent: &common::Recorded| {
+        betas(sent)
+            .into_iter()
+            .filter(|beta| !beta.starts_with("message-threads"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(others(&sent[0]), others(&sent[1]));
+}

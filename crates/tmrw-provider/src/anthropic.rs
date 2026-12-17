@@ -553,8 +553,15 @@ impl Inner {
                 .send_once(&request, credential, account, &refused, step.as_ref())
                 .await
             {
-                Ok((response, turn, quota, repairs)) => {
-                    return Ok((response, turn, declined, quota, repairs, pending));
+                Ok((response, turn, quota, repairs, betas)) => {
+                    return Ok((
+                        response,
+                        turn,
+                        declined,
+                        quota,
+                        repairs,
+                        pending.sent_with(betas),
+                    ));
                 }
                 Err(Failure {
                     thread_code: Some(code),
@@ -571,6 +578,11 @@ impl Inner {
                         "the API cannot read an earlier web search: sent again without them"
                     );
                     request = Arc::new(stripped);
+                }
+                Err(Failure { error, .. })
+                    if step.is_some() && self.threads.beta_refused(&error.message) =>
+                {
+                    step = None;
                 }
                 Err(Failure {
                     declined: Some(feature),
@@ -621,7 +633,16 @@ impl Inner {
         account: Option<(&AccountPlan, &Account)>,
         refused: &[Feature],
         step: Option<&Step>,
-    ) -> Result<(reqwest::Response, Turn, Option<Quota>, Vec<Repair>), Failure> {
+    ) -> Result<
+        (
+            reqwest::Response,
+            Turn,
+            Option<Quota>,
+            Vec<Repair>,
+            Vec<&'static str>,
+        ),
+        Failure,
+    > {
         let oauth = matches!(credential, Credential::OAuth(_));
         // Assembling the body walks the history, and parses the messages that carry a breakpoint:
         // off the async workers.
@@ -667,7 +688,7 @@ impl Inner {
             tracing::warn!(account = %account.name, "cannot store the quota: {}", error.message);
         }
         if status.is_success() {
-            return Ok((response, prepared.turn, quota, repairs));
+            return Ok((response, prepared.turn, quota, repairs, betas));
         }
         let text = response
             .text()
@@ -789,6 +810,9 @@ fn wire_effort(model: &str, asked: Effort) -> Option<Effort> {
 /// through or no beta is left.
 fn declined_beta(features: &[Feature], message: &str) -> Option<Feature> {
     let message = message.to_ascii_lowercase();
+    if message.contains(threads::BETA) {
+        return None;
+    }
     features
         .iter()
         .copied()
