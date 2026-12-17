@@ -62,6 +62,29 @@ pub enum SnapshotError {
     Failed { message: String },
 }
 
+impl std::fmt::Display for SnapshotError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unavailable => f.write_str("this session keeps no snapshots"),
+            Self::Failed { message } => f.write_str(message),
+        }
+    }
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::SnapshotError;
+
+    #[test]
+    fn the_error_says_why() {
+        let failed = SnapshotError::Failed {
+            message: "/h holds the home directory, not a project".into(),
+        };
+        assert!(failed.to_string().contains("home directory"));
+        assert!(SnapshotError::Unavailable.to_string().contains("keeps no snapshots"));
+    }
+}
+
 /// The snapshots of one session's turns: the session marks its turns, and answers the undos and
 /// the diffs its host asks for. Git may run over a whole project: it runs on a blocking thread.
 #[derive(Clone)]

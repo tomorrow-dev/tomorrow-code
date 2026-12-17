@@ -229,8 +229,8 @@ impl<'a> Host<'a> {
             Some(Ok(tmrw_core::Undo::Nothing)) | None => {
                 json!({ "canRewind": true, "filesChanged": [] })
             }
-            Some(Err(_)) => {
-                json!({ "canRewind": false, "error": "The files could not be put back" })
+            Some(Err(error)) => {
+                json!({ "canRewind": false, "error": error.to_string() })
             }
         };
         input::respond(out, &request_id, Ok(Some(answer)))
