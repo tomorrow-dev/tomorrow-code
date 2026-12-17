@@ -106,6 +106,7 @@ impl WorkflowArgs {
             None => json!({}),
         };
         let journal = Journal::open(dirs.data().join("journal.db")).map_err(|e| e.to_string())?;
+        link_to_ticket(&journal);
         let own = std::env::var(RUN_VAR).ok().filter(|run| !run.is_empty());
         let (run, prior) = match &self.resume {
             // The daemon starts its job again only once the worker ended: the run it named and
@@ -156,6 +157,32 @@ impl WorkflowArgs {
             None => Ok(output.result().unwrap_or(output.stdout()).to_owned()),
         }
     }
+}
+
+/// Links the job of a workflow the pilot runs for a tracked item to that item: the agents it
+/// starts are its children, so they count at the cost of the ticket.
+fn link_to_ticket(journal: &Journal) {
+    let (Ok(job), Ok(ticket)) = (std::env::var("TMRW_JOB_ID"), std::env::var("TMRW_TICKET")) else {
+        return;
+    };
+    let Some((root, id)) = ticket.rsplit_once('#') else {
+        return;
+    };
+    let id = id.to_owned();
+    let Some(source) = crate::daemon::source_id(Path::new(root)) else {
+        return;
+    };
+    let reference = if id.starts_with("item:") {
+        id
+    } else {
+        format!("item:{id}")
+    };
+    let _ = journal.record_session_work(&tmrw_store::SessionWork {
+        session_id: job,
+        source: Some(source),
+        reference: Some(reference),
+        objective: None,
+    });
 }
 
 /// The script `named`: a file, else `<name>.js` in `.tmrw/workflows` or `.claude/workflows` (read

@@ -2420,10 +2420,25 @@ fn skill_route_threshold(
 /// budget the ticket sets (`budget:<usd>` label) with what its earlier sessions cost. A ticket
 /// that is not a reference, or a project without a backlog, links nothing.
 fn link_ticket(env: &Env, session_id: &str, ticket: &str) -> Option<tmrw_core::TicketBudget> {
-    let reference = tmrw_work::TicketRef::parse(ticket.trim())?;
-    let backlog = crate::daemon::backlog_of(&env.cwd)?;
+    let ticket = ticket.trim();
+    // `tracked:<root>#item:<id>`, as the pilot names an item of the tracked backlog.
+    let (reference, source) = match ticket.strip_prefix("tracked:") {
+        Some(tracked) => {
+            let (root, id) = tracked.rsplit_once('#')?;
+            (
+                tmrw_work::TicketRef::parse(id)?,
+                crate::daemon::source_id(Path::new(root))?,
+            )
+        }
+        None => {
+            let backlog = crate::daemon::backlog_of(&env.cwd)?;
+            (
+                tmrw_work::TicketRef::parse(ticket)?,
+                tmrw_work::TicketSource::id(&backlog).to_owned(),
+            )
+        }
+    };
     let journal = tmrw_store::Journal::open(&env.journal).ok()?;
-    let source = tmrw_work::TicketSource::id(&backlog).to_owned();
     let budget = journal
         .ticket_budget_usd(&source, reference.as_str())
         .ok()

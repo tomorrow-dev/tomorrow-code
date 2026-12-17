@@ -167,6 +167,16 @@ pub struct World {
 
 impl World {
     pub fn new() -> Self {
+        Self::build(false)
+    }
+
+    /// The same machine with the model behind an endpoint that is not local: a local one takes the
+    /// `Task` tool away and counts nothing, so the agents of an item and their cost need this one.
+    pub fn new_remote() -> Self {
+        Self::build(true)
+    }
+
+    fn build(remote: bool) -> Self {
         // Not under /tmp nor a cache folder: the daemon leaves those out of its projects.
         let dir = tempfile::Builder::new()
             .prefix("tmrw-autopilot.")
@@ -206,12 +216,20 @@ impl World {
             .local_addr()
             .unwrap()
             .port();
+        let (model, endpoints) = if remote {
+            ("fake/claude-sonnet-5-5", world.model.endpoint_config())
+        } else {
+            (
+                "mock/m",
+                json!({ "mock": { "base_url": world.model.url(), "local": true, "models": ["m"] } }),
+            )
+        };
         let config = json!({
             "projects": { world.project().display().to_string(): { "level": "autopilot" } },
-            "executorModel": "mock/m",
-            "strongModel": "mock/m",
-            "lightModel": "mock/m",
-            "endpoints": { "mock": { "base_url": world.model.url(), "local": true, "models": ["m"] } },
+            "executorModel": model,
+            "strongModel": model,
+            "lightModel": model,
+            "endpoints": endpoints,
             "web": { "port": web },
         });
         std::fs::write(
