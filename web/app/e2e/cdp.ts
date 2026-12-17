@@ -169,7 +169,10 @@ export async function bench(
     scenario: string;
     server?: string[];
     allow?: RegExp[];
-    real?: { origin: string; pair: string };
+    /** `reach`: the origin Node probes instead of `origin`, when Chrome goes by a name Node cannot resolve. */
+    real?: { origin: string; pair: string; reach?: string };
+    /** Added to Chrome's command line (a phone's user agent, a host mapping). */
+    chromeArgs?: string[];
   },
   body: (page: Page) => Promise<void>,
 ): Promise<void> {
@@ -270,11 +273,14 @@ export async function bench(
     "--font-render-hinting=none",
     `--remote-debugging-port=${debug}`,
     `--user-data-dir=${profile}`,
+    ...(opts.chromeArgs ?? []),
     "about:blank",
   ]);
   try {
     await Promise.all([
-      opts.real ? waitFor(opts.real.origin) : waitFor(`http://127.0.0.1:${daemon}/api/snapshot`),
+      opts.real
+        ? waitFor(opts.real.reach ?? opts.real.origin)
+        : waitFor(`http://127.0.0.1:${daemon}/api/snapshot`),
       opts.real ? Promise.resolve() : waitFor(`http://127.0.0.1:${vite}/`),
       waitFor(`http://127.0.0.1:${debug}/json/version`),
     ]);

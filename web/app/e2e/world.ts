@@ -2,7 +2,7 @@
 // construit avec le front (`--features web`) et un modèle scripté derrière un endpoint Chat Completions local (rien ne
 // sort de la machine), comme `crates/tmrw/tests/pilot_world`. Les réponses du modèle arrivent en morceaux espacés :
 // le flux se voit dans la page.
-import { type ChildProcess, execFile, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
@@ -228,6 +228,12 @@ export interface World {
   project: string;
   /** Runs `tmrw` in the project, as a person would in a terminal; its output, an error if it exits non-zero. */
   tmrw(...args: string[]): string;
+  /** Like `tmrw`, but returns stdout and stderr and never throws on a failing exit. */
+  tmrwErr(...args: string[]): { out: string; err: string };
+  /** The Tailscale name the simulated machine is served under (`tailscale serve` is on). */
+  served: string;
+  /** Turns the simulated `tailscale serve` on or off. */
+  serve(on: boolean): void;
   /** Runs `git` in the project; its output. */
   git(...args: string[]): string;
   /** The text of the backlog file of item `id` (`.tmrw/backlog/<id>-*.md`), empty when there is none. */
@@ -287,6 +293,23 @@ export async function startWorld(binary: string): Promise<World> {
   const model = await startModel(asked);
   env.ANTHROPIC_BASE_URL = model.origin;
   const port = await freePort();
+  // A simulated Tailscale: the daemon and the CLI read its `status` and `serve status` at every request.
+  const served = "box.tail1.ts.net";
+  mkdirSync(path("bin"));
+  writeFileSync(
+    path("bin/tailscale"),
+    [
+      "#!/bin/sh",
+      'case "$*" in',
+      `  "status --json") echo '{"BackendState":"Running","Self":{"Online":true,"DNSName":"${served}."}}' ;;`,
+      `  "serve status --json") if [ -e "${path("serve-off")}" ]; then echo '{}'; else echo '{"Web":{"${served}:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:${port}"}}}}}'; fi ;;`,
+      "  *) exit 1 ;;",
+      "esac",
+      "",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  env.PATH = `${path("bin")}:${process.env.PATH}`;
   writeFileSync(
     path("home/config/tmrw/tmrw.jsonc"),
     JSON.stringify(
@@ -307,6 +330,10 @@ export async function startWorld(binary: string): Promise<World> {
   );
   const tmrw = (...args: string[]) =>
     execFileSync(binary, args, { cwd: project, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const tmrwErr = (...args: string[]) => {
+    const r = spawnSync(binary, args, { cwd: project, env, encoding: "utf8" });
+    return { out: r.stdout, err: r.stderr };
+  };
   const gitOut = (...args: string[]) =>
     execFileSync("git", args, { cwd: project, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const backlogName = (id: string) =>
@@ -467,6 +494,10 @@ export async function startWorld(binary: string): Promise<World> {
       code,
       project,
       tmrw,
+      tmrwErr,
+      served,
+      serve: (on: boolean) =>
+        on ? rmSync(path("serve-off"), { force: true }) : writeFileSync(path("serve-off"), ""),
       git: gitOut,
       backlogFile,
       editBacklogFile,

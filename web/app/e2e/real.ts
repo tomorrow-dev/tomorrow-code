@@ -12,6 +12,8 @@
 //    premier rendu (le contenu de `main` ou du fil de session est là en moins de `FIRST_RENDER_MS`).
 // 3. Capacité (parcours 24) : quotas de l'abonnement lus des en-têtes Anthropic, dépense de la semaine, dépense d'un
 //    ticket avec ses sous-agents, l'endpoint jamais imputé au compte de l'abonnement.
+// 5. Téléphone (parcours 26) : un second Chrome en navigateur d'Android s'appaire par `tmrw web pair` sur une adresse
+//    Tailscale simulée (`tailscale` factice dans `world.ts`), lit chaque page en 390 px sans débordement, cookie Secure.
 // 4. Notifications et décisions (parcours 25) : une notification par fait, rien dans « À toi » qui n'ait plus d'objet,
 //    les mêmes comptes partout, une réponse du bouton, un skill appris gardé.
 // Usage : node e2e/real.ts [--tmrw target/debug/tmrw (défaut : $TMRW_BIN)] [--chrome google-chrome]
@@ -508,22 +510,12 @@ async function capacity(page: Page, world: World): Promise<string[]> {
   return problems;
 }
 
-/** Every page, once per width: first render, overflow, offline banner, development text. */
-async function pages(page: Page): Promise<string[]> {
-  const problems: string[] = [];
-  // Seen at any moment of the page, not only once it is calm: the banner of a stream still opening counts.
-  await page.send("Page.addScriptToEvaluateOnNewDocument", {
-    source: `window.__offline = false;
-      setInterval(() => {
-        if ([...document.querySelectorAll(".banner")].some((b) => /^\\s*(Hors ligne|Offline|Tu es hors ligne|You.re offline)/i.test(b.textContent ?? "")))
-          window.__offline = true;
-      }, 20)`,
-  });
-  const offline = () => page.eval<boolean>("window.__offline === true");
+/** The path of every page: the fixed ones and one per session of the snapshot. */
+async function paths(page: Page): Promise<string[]> {
   const snapshot = await page.eval<{ sessions: { id: string }[] }>(
     "fetch('/api/snapshot').then((r) => r.json())",
   );
-  const paths = [
+  return [
     "/",
     "/sessions",
     "/autonomy",
@@ -542,8 +534,23 @@ async function pages(page: Page): Promise<string[]> {
     "/new",
     ...snapshot.sessions.map((s) => `/session?s=${s.id}`),
   ];
+}
+
+/** Every page, once per width: first render, overflow, offline banner, development text. */
+async function pages(page: Page): Promise<string[]> {
+  const problems: string[] = [];
+  // Seen at any moment of the page, not only once it is calm: the banner of a stream still opening counts.
+  await page.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.__offline = false;
+      setInterval(() => {
+        if ([...document.querySelectorAll(".banner")].some((b) => /^\\s*(Hors ligne|Offline|Tu es hors ligne|You.re offline)/i.test(b.textContent ?? "")))
+          window.__offline = true;
+      }, 20)`,
+  });
+  const offline = () => page.eval<boolean>("window.__offline === true");
+  const list = await paths(page);
   await page.view(1440);
-  for (const path of paths) {
+  for (const path of list) {
     const start = Date.now();
     await page.open(path);
     let first = -1;
@@ -567,7 +574,7 @@ async function pages(page: Page): Promise<string[]> {
   }
   for (const width of WIDTHS) {
     await page.view(width);
-    for (const path of paths) {
+    for (const path of list) {
       await page.open(path);
       await page.settle();
       problems.push(...(await overflowing(page, path, width)));
@@ -771,6 +778,107 @@ async function decisions(page: Page, world: World): Promise<string[]> {
   return problems;
 }
 
+/** Parcours 26 : a phone pairs by `tmrw web pair` on a simulated Tailscale address and reads every page at 390 px. */
+async function phone(world: World, chrome: string, reach: string, port: string): Promise<string[]> {
+  const problems: string[] = [];
+  const check = (ok: boolean, what: string) => {
+    if (!ok) problems.push(`téléphone : ${what}`);
+  };
+  const origin = `http://${world.served}:${port}`;
+  const linkOut = world.tmrw("web", "pair");
+  const prefix = `https://${world.served}/pair#`;
+  const link = /Link:\s*(\S+)/.exec(linkOut)?.[1] ?? "";
+  check(link.startsWith(prefix), `le lien d'appairage est « ${link} », attendu ${prefix}…`);
+  const code = /Code: (\S+)/.exec(linkOut)?.[1] ?? link.slice(prefix.length);
+  // The code is spent by the first pairing: the second visit below must say what to do.
+  const allow = [/\/api\/pair/];
+  await bench(
+    {
+      chrome,
+      scenario: "real",
+      real: { origin, pair: `/pair#${code}`, reach },
+      chromeArgs: [
+        `--host-resolver-rules=MAP ${world.served} 127.0.0.1`,
+        `--unsafely-treat-insecure-origin-as-secure=${origin}`,
+        "--user-agent=Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36",
+      ],
+      allow,
+    },
+    async (page) => {
+      await page.send("Emulation.setLocaleOverride", { locale: "fr-FR" });
+      const devices = world.tmrw("web", "devices");
+      check(
+        /Android.*\tPhone/.test(devices),
+        `\`tmrw web devices\` ne montre pas le téléphone :\n${devices}`,
+      );
+      const cookies = (
+        (await page.send("Network.getCookies", { urls: [origin] })) as {
+          result?: { cookies: { name: string; secure: boolean; httpOnly: boolean }[] };
+        }
+      ).result?.cookies;
+      const device = cookies?.find((c) => c.name === "tmrw_device");
+      check(
+        !!device?.secure && !!device?.httpOnly,
+        `cookie tmrw_device ${JSON.stringify(device)}, attendu Secure et HttpOnly`,
+      );
+      const list = await paths(page);
+      await page.view(390);
+      for (const path of list) {
+        const start = Date.now();
+        await page.open(path);
+        let first = -1;
+        while (Date.now() - start < 40_000) {
+          const length = await page.eval<number>(
+            "(document.querySelector('main, .sess')?.innerText ?? '').trim().length",
+          );
+          if (length > 20) {
+            first = Date.now() - start;
+            break;
+          }
+          await sleep(50);
+        }
+        if (first < 0 || first > FIRST_RENDER_MS)
+          problems.push(
+            `téléphone ${path} premier rendu ${first < 0 ? "jamais" : `${first} ms`} (> ${FIRST_RENDER_MS} ms)`,
+          );
+        await page.settle();
+        problems.push(...(await overflowing(page, path, 390)));
+        const banner = await page.eval<boolean>(
+          "[...document.querySelectorAll('.banner')].some((b) => /^\\s*(Hors ligne|Offline|Tu es hors ligne|You.re offline)/i.test(b.textContent ?? ''))",
+        );
+        if (banner) problems.push(`téléphone ${path} bandeau « Hors ligne »`);
+      }
+      await page.open("/settings/system");
+      await page.settle();
+      // The Access card sits under « Plus de réglages ».
+      await page.eval("document.querySelector('.set-more-b')?.click()");
+      let system = "";
+      for (let i = 0; i < 100; i++) {
+        system = await page.eval<string>("document.body.innerText");
+        if (system.includes("Android") && system.includes(`https://${world.served}`)) break;
+        await sleep(100);
+      }
+      check(
+        !/Un seul appareil/.test(system),
+        "/settings/system annonce « Un seul appareil » avec un téléphone appairé",
+      );
+      check(
+        system.includes("Android"),
+        `/settings/system ne liste pas le téléphone : ${system.slice(0, 1500)}`,
+      );
+      check(
+        system.includes(`https://${world.served}`),
+        `la carte Accès ne donne pas https://${world.served}`,
+      );
+      await page.open(`/pair#${code}`);
+      await page.settle();
+      const spent = await page.eval<string>("document.body.innerText");
+      check(spent.includes("tmrw web pair"), "un code dépensé ne dit pas de relancer `tmrw web pair`");
+    },
+  );
+  return problems;
+}
+
 const world = await startWorld(values.tmrw ?? defaultBinary());
 const link = await relay(world.origin);
 const problems: string[] = [];
@@ -812,10 +920,27 @@ try {
       }
       step("pages");
       problems.push(...(await pages(page)));
+      // 6w4h: the pairing link of the page leads through the Tailscale address, not the loopback.
+      const pairing = await page.eval<{ link: string }>("fetch('/api/pairing').then((r) => r.json())");
+      if (!pairing.link.startsWith(`https://${world.served}/pair#`))
+        problems.push(
+          `/api/pairing : le lien est « ${pairing.link} », attendu https://${world.served}/pair#…`,
+        );
       // Said before the console guard of `bench`, which may end the process.
       for (const line of problems) console.log(line);
     },
   );
+  step("téléphone");
+  problems.push(...(await phone(world, values.chrome as string, world.origin, new URL(world.origin).port)));
+  step(`parcours téléphone : ${problems.length ? problems.join(" | ") : "ok"}`);
+  // 2bzd: without `tailscale serve`, `tmrw web pair` says how to start it.
+  world.serve(false);
+  const hint = `tailscale serve --bg http://127.0.0.1:${new URL(world.origin).port}`;
+  const without = world.tmrwErr("web", "pair").err;
+  if (!without.includes(hint))
+    problems.push(`téléphone : sans serve, \`tmrw web pair\` ne dit pas « ${hint} » :\n${without}`);
+  world.serve(true);
+  for (const line of problems) console.log(line);
 } catch (e) {
   failure = e;
 } finally {
@@ -827,6 +952,6 @@ if (failure) throw failure;
 console.log(
   problems.length
     ? `${problems.length} problème(s)`
-    : "ok (session, backlog, capacité, décisions, console, débordement, hors ligne, premier rendu)",
+    : "ok (session, backlog, capacité, décisions, console, débordement, hors ligne, premier rendu, téléphone)",
 );
 process.exit(problems.length ? 1 : 0);
