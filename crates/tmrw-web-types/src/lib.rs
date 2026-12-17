@@ -796,6 +796,9 @@ pub struct ItemProof {
     /// Whether `before.png` and `after.png` exist; they come from `GET /api/backlog/proof`.
     pub before: bool,
     pub after: bool,
+    /// The captures present, without `.png`: desktop, mobile, dark, before, after.
+    #[serde(default)]
+    pub shots: Vec<String>,
     /// The link to test, from `result.md`.
     pub link: Option<String>,
     /// The sentence of what changes, from `result.md`.

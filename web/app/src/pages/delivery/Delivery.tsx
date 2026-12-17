@@ -18,6 +18,8 @@ import { getJson } from "../../net";
 
 const load = (pr: string): Promise<Delivery> => getJson(`/api/delivery?pr=${pr}`);
 
+const DELIVERY_SHOTS = ["desktop", "mobile", "dark", "before", "after"] as const;
+
 const money = (cents: number) =>
   `≈ ${new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)} $`;
 const number = (n: number) => new Intl.NumberFormat(locale()).format(n);
@@ -30,7 +32,7 @@ export function DeliveryView(props: { pr: string; page?: boolean }) {
   const [sendingBack, setSendingBack] = createSignal(false);
   const [note, setNote] = createSignal("");
   const decision = () => state.decisions.find((x) => x.id === data()?.decision);
-  const shot = (id: string, which: "before" | "after") =>
+  const shot = (id: string, which: string) =>
     `/api/backlog/proof?p=${encodeURIComponent(data()?.project ?? "")}&id=${encodeURIComponent(id)}&shot=${which}`;
   const isMerged = () => merged() || data()?.merged;
   return (
@@ -188,20 +190,13 @@ export function DeliveryView(props: { pr: string; page?: boolean }) {
             </div>
 
             <p class="lead">{say(d().summary)}</p>
-            <Show when={d().item && d().proof && (d().proof?.before || d().proof?.after)}>
+            <Show when={d().item && d().proof && d().proof?.shots.length}>
               <section class="section">
                 <div class="label">{t("delivery.shots")}</div>
                 <div class="shots">
-                  <For
-                    each={
-                      [
-                        ["before", d().proof?.before],
-                        ["after", d().proof?.after],
-                      ] as const
-                    }
-                  >
-                    {([which, there]) => (
-                      <Show when={there}>
+                  <For each={DELIVERY_SHOTS.filter((n) => d().proof?.shots.includes(n))}>
+                    {(which) => (
+                      <Show when>
                         <figure>
                           <img
                             src={shot(d().item ?? "", which)}

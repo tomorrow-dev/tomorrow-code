@@ -36,10 +36,14 @@ import { legacyMergeOf, MergeAsk, mergeOf } from "./MergeAsk";
 import { dueOf, GROUPS, type Group, groupOf, liveStatus } from "./rows";
 import { blockedWhy } from "./story";
 
-const SHOTS = [
-  { id: "before", label: "kb.before" },
-  { id: "after", label: "kb.after" },
-] as const;
+const SHOT_LABELS = {
+  desktop: "kb.desktop",
+  mobile: "kb.mobile",
+  dark: "kb.dark",
+  before: "kb.before",
+  after: "kb.after",
+} as const;
+const SHOT_IDS = Object.keys(SHOT_LABELS) as (keyof typeof SHOT_LABELS)[];
 
 /** The states the person sets by hand, in the words of the board. */
 const SETTABLE: { id: BacklogStatus; label: Key }[] = [
@@ -956,7 +960,7 @@ export default function Item(props: {
       <Show when={item().proof}>
         {(proof) => (
           <Show
-            when={proof().before || proof().after}
+            when={proof().shots.length > 0}
             fallback={
               <Show when={proof().no_capture}>
                 <p class="muted">{t("kb.no_capture")}</p>
@@ -964,15 +968,15 @@ export default function Item(props: {
             }
           >
             <div class="kb-shots">
-              <For each={SHOTS.filter((s) => proof()[s.id])}>
-                {(shot) => (
+              <For each={SHOT_IDS.filter((id) => proof().shots.includes(id))}>
+                {(id) => (
                   <figure>
                     <img
                       loading="lazy"
-                      alt={t(shot.label)}
-                      src={`/api/backlog/proof?p=${encodeURIComponent(item().project)}&id=${encodeURIComponent(item().id)}&shot=${shot.id}`}
+                      alt={t(SHOT_LABELS[id])}
+                      src={`/api/backlog/proof?p=${encodeURIComponent(item().project)}&id=${encodeURIComponent(item().id)}&shot=${id}`}
                     />
-                    <figcaption class="muted">{t(shot.label)}</figcaption>
+                    <figcaption class="muted">{t(SHOT_LABELS[id])}</figcaption>
                   </figure>
                 )}
               </For>

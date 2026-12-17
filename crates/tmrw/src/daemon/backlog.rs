@@ -959,13 +959,54 @@ fn proof_folder(root: &Path, id: &str) -> PathBuf {
     )
 }
 
+/// The captures a proof folder can serve, in the order they are shown.
+#[derive(Clone, Copy)]
+enum ProofShot {
+    Desktop,
+    Mobile,
+    Dark,
+    Before,
+    After,
+}
+
+impl ProofShot {
+    const ALL: [Self; 5] = [
+        Self::Desktop,
+        Self::Mobile,
+        Self::Dark,
+        Self::Before,
+        Self::After,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Desktop => "desktop",
+            Self::Mobile => "mobile",
+            Self::Dark => "dark",
+            Self::Before => "before",
+            Self::After => "after",
+        }
+    }
+
+    fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|shot| shot.name() == name)
+    }
+
+    fn file(self, folder: &Path) -> PathBuf {
+        folder.join(format!("{}.png", self.name()))
+    }
+}
+
 /// The captures and the sentence an item delivered with, if it left any.
 fn proof_of(root: &Path, id: &str) -> Option<ItemProof> {
     let folder = proof_folder(root, id);
-    let (before, after) = (
-        folder.join("before.png").is_file(),
-        folder.join("after.png").is_file(),
-    );
+    let shots: Vec<String> = ProofShot::ALL
+        .into_iter()
+        .filter(|shot| shot.file(&folder).is_file())
+        .map(|shot| shot.name().to_owned())
+        .collect();
+    let has = |name: &str| shots.iter().any(|shot| shot == name);
+    let (before, after) = (has("before"), has("after"));
     let result = std::fs::read_to_string(folder.join("result.md")).unwrap_or_default();
     let mut lines = result
         .lines()
@@ -983,21 +1024,20 @@ fn proof_of(root: &Path, id: &str) -> Option<ItemProof> {
         .find(|line| !line.contains("://"))
         .map(str::to_owned);
     let no_capture = folder.join(super::item_script::NO_CAPTURE).is_file();
-    (before || after || no_capture || link.is_some() || summary.is_some()).then_some(ItemProof {
+    (!shots.is_empty() || no_capture || link.is_some() || summary.is_some()).then_some(ItemProof {
         before,
         after,
+        shots,
         link,
         summary,
         no_capture,
     })
 }
 
-/// The bytes of the capture `shot` (`before` or `after`) of the item `id` of `root`.
+/// The bytes of the capture `shot` of the item `id` of `root`.
 pub(super) fn proof_shot(root: &Path, id: &str, shot: &str) -> Option<Vec<u8>> {
-    if !matches!(shot, "before" | "after") {
-        return None;
-    }
-    std::fs::read(proof_folder(root, id).join(format!("{shot}.png"))).ok()
+    let shot = ProofShot::parse(shot)?;
+    std::fs::read(shot.file(&proof_folder(root, id))).ok()
 }
 
 /// The items of the project at `root` that wait to be tried, each as a line: its title, what
@@ -1594,6 +1634,27 @@ mod tests {
         assert_eq!((found[0].id.as_str(), found[0].at), (id.as_str(), 42));
         assert_eq!(found[0].title, "export");
         assert_eq!(found[0].pr, None);
+    }
+
+    #[test]
+    fn the_captures_the_engine_took_are_listed_and_served() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        create(root, "export", None).unwrap();
+        let id = TrackedStore::open(root).items().unwrap().remove(0).id;
+        let folder = root
+            .join(".tmrw/proofs")
+            .join(super::super::item_script::proof_name(Some(&id)))
+            .join("7");
+        std::fs::create_dir_all(&folder).unwrap();
+        for name in ["dark", "desktop", "mobile"] {
+            std::fs::write(folder.join(format!("{name}.png")), name).unwrap();
+        }
+        let proof = proof_of(root, &id).unwrap();
+        assert_eq!(proof.shots, ["desktop", "mobile", "dark"]);
+        assert_eq!(proof_shot(root, &id, "dark").unwrap(), b"dark");
+        assert!(proof_shot(root, &id, "../x").is_none());
+        assert!(proof_shot(root, &id, "desktop.png").is_none());
     }
 
     #[test]

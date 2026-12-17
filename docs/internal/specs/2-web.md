@@ -844,7 +844,7 @@ absente de la machine : ignorée) ; « zones à protéger » s'ajoute aux chemin
 la politique pour ce projet (demande avant modification, jamais levée par bypass, chemins hors du projet ignorés) ;
 « garder mon outil » n'importe rien et ne modifie pas le fichier. La page propose aussi, quand ils manquent, l'identité git (`git_identity`, ce projet
 seulement) et un dépôt privé GitHub (`git_publish`). Sur l'accueil, la carte « Voici ce que j'ai changé » montre le premier
-résultat livré (avant/après si visuel, sinon la phrase de livraison et le lien vers le diff lisible), masquable.
+résultat livré (captures bureau, mobile, sombre ou avant/après si visuel, sinon la phrase de livraison et le lien vers le diff lisible), masquable.
 
 ## 6. Composants transverses
 
@@ -938,8 +938,8 @@ Tout ce que l'agent produit, à côté de la conversation (ADR 0027).
 - **Directions :** avant un ticket d'interface, 2 ou 3 maquettes en artefacts sur la fiche ; « Choisir » ou
   « Mélanger… » (consigne) ; le choix devient la référence du ticket.
 - **Maquette de référence :** jointe au ticket ; à la livraison, capture de l'app et maquette côte à côte, jugées
-  par la relecture visuelle (item qgnx) ; le rapport visuel de livraison du pilote (captures, preuves,
-  avant/après) est un artefact lié au ticket.
+  par la relecture visuelle (item qgnx) ; le rapport visuel de livraison du pilote (captures bureau, mobile, sombre,
+  preuves, avant/après) est un artefact lié au ticket.
 - **Annotations :** mode « Annoter » sur un artefact ou un aperçu : clic sur une zone, remarque ; l'agent reçoit
   la position, le sélecteur et une capture de la zone.
 - **Design system :** un artefact par projet (jetons, typo, composants), mis à jour par les tickets de direction

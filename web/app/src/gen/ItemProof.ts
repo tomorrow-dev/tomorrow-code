@@ -10,6 +10,10 @@ export type ItemProof = {
  */
 before: boolean, after: boolean, 
 /**
+ * The captures present, without `.png`: desktop, mobile, dark, before, after.
+ */
+shots: Array<string>, 
+/**
  * The link to test, from `result.md`.
  */
 link: string | null, 
