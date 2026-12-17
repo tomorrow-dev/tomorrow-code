@@ -90,6 +90,7 @@ fn top(journal: &Journal, projects: &[String], since: i64) -> Vec<TopSession> {
             let cost = journal
                 .sessions_cost(std::slice::from_ref(&summary.id))
                 .ok()?;
+            let spent = journal.session_tree_cost_micro_usd(&summary.id).ok()?;
             let first = journal
                 .prompt_times(&summary.id)
                 .ok()
@@ -101,12 +102,12 @@ fn top(journal: &Journal, projects: &[String], since: i64) -> Vec<TopSession> {
                 .flatten()
                 .unwrap_or_default();
             Some((
-                cost.cost_micro_usd,
+                spent,
                 TopSession {
                     title: summary.title(),
                     account,
                     share: Share::Dollars {
-                        cents: cost.cost_micro_usd / 10_000,
+                        cents: spent / 10_000,
                     },
                     secs: u32::try_from((summary.last_message_ms - first).max(0) / 1000)
                         .unwrap_or(u32::MAX),
@@ -150,5 +151,44 @@ mod tests {
         assert!(report.days.iter().all(|day| day.shares == [0]));
         assert_eq!(report.projects[0].pct, 0);
         assert!(report.top.is_empty());
+    }
+
+    #[test]
+    fn the_top_counts_the_subagents_of_a_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+        let usage = tmrw_provider::Usage {
+            input_tokens: 1_000_000,
+            ..tmrw_provider::Usage::default()
+        };
+        journal.open_session("s1", "/p").unwrap();
+        journal.open_child_session("kid", "s1", "/p").unwrap();
+        journal
+            .append(
+                "s1",
+                &tmrw_provider::SharedMessage::new(&tmrw_provider::Message {
+                    role: tmrw_provider::Role::User,
+                    content: vec![tmrw_provider::ContentBlock::text("hello")],
+                }),
+            )
+            .unwrap();
+        for id in ["s1", "kid"] {
+            journal
+                .record_turn_usage(id, "claude-sonnet-4-5", &usage)
+                .unwrap();
+        }
+        let now = journal.recent_sessions("/p", 10).unwrap()[0].last_message_ms / 1000;
+        let top = top(&journal, &["/p".to_owned()], now - 10);
+        let alone = journal
+            .sessions_cost(&["s1".to_owned()])
+            .unwrap()
+            .cost_micro_usd;
+        assert_eq!(top.len(), 1);
+        assert_eq!(
+            top[0].share,
+            Share::Dollars {
+                cents: 2 * alone / 10_000
+            }
+        );
     }
 }

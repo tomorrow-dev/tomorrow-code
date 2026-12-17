@@ -262,7 +262,7 @@ pub fn ticket_steps(path: impl AsRef<Path>) -> Result<BTreeMap<String, Vec<Ticke
                 (SELECT MIN(s.created_at) FROM task_node_events s
                  WHERE s.node_id = e.node_id AND s.state = 'running'),
                 (SELECT MAX(r.created_at) FROM task_runs r WHERE r.node_id = e.node_id),
-                (SELECT COALESCE(SUM(c.cost_micro_usd), 0) FROM task_runs c WHERE c.node_id = e.node_id),
+                0,
                 e.node_id
          FROM last JOIN task_node_events e ON e.seq = last.seq
          WHERE e.kind = 'pr' AND e.ticket IS NOT NULL
@@ -284,11 +284,11 @@ pub fn ticket_steps(path: impl AsRef<Path>) -> Result<BTreeMap<String, Vec<Ticke
             row.get::<_, i64>(7)?,
         ))
     })?;
-    let mut tokens = node_tokens(&conn);
+    let mut usage = node_usage(&conn);
     let mut steps: BTreeMap<String, Vec<TicketStep>> = BTreeMap::new();
     for row in rows {
         let (ticket, state, mut step, node) = row?;
-        step.tokens = tokens.remove(&node).unwrap_or(0);
+        (step.tokens, step.cost_micro_usd) = usage.remove(&node).unwrap_or((0, 0));
         let Some(state) = NodeState::parse(&state) else {
             continue;
         };
@@ -298,22 +298,23 @@ pub fn ticket_steps(path: impl AsRef<Path>) -> Result<BTreeMap<String, Vec<Ticke
     Ok(steps)
 }
 
-/// The input and output tokens of the sessions that ran each node, with every subagent they
-/// started at any depth; none when the journal holds no usage table.
-fn node_tokens(conn: &Connection) -> BTreeMap<i64, i64> {
+/// The input and output tokens and the cost of the sessions that ran each node, with every
+/// subagent they started at any depth; none when the journal holds no usage table.
+fn node_usage(conn: &Connection) -> BTreeMap<i64, (i64, i64)> {
     let query = "WITH RECURSIVE tree(node_id, id) AS (
                      SELECT DISTINCT node_id, session_id FROM task_runs
                      UNION
                      SELECT t.node_id, s.id FROM sessions s JOIN tree t ON s.parent_id = t.id
                  )
-                 SELECT t.node_id, COALESCE(SUM(u.input_tokens + u.output_tokens), 0)
+                 SELECT t.node_id, COALESCE(SUM(u.input_tokens + u.output_tokens), 0),
+                        COALESCE(SUM(u.cost_micro_usd), 0)
                  FROM tree t JOIN turn_usage u ON u.session_id = t.id
                  GROUP BY t.node_id";
     let Ok(mut statement) = conn.prepare(query) else {
         return BTreeMap::new();
     };
     statement
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))
         .map(|rows| rows.filter_map(Result::ok).collect())
         .unwrap_or_default()
 }

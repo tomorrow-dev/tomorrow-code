@@ -31,6 +31,7 @@ const item = (
   fields: {},
   inferred: [],
   steps: [],
+  spent_micro_usd: 0,
   batch: [],
   sheet: {
     goal: null,

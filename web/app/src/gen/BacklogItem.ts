@@ -66,6 +66,11 @@ sheet: BacklogSheet,
  */
 steps: Array<BacklogStep>, 
 /**
+ * What the sessions linked to the ticket and their subagents cost, in millionths of a
+ * dollar, as its budget counts it.
+ */
+spent_micro_usd: number, 
+/**
  * The items the pilot started with it, as one batch (ADR 0023); empty when it is alone.
  */
 batch: Array<string>, 

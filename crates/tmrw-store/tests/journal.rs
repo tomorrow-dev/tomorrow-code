@@ -1555,3 +1555,45 @@ fn the_default_account_is_charged_only_for_claude_calls() {
         only_claude + named
     );
 }
+
+#[test]
+fn a_ticket_spending_counts_its_subagents_at_any_depth() {
+    let dir = tempfile::tempdir().unwrap();
+    let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+    let usage = tmrw_provider::Usage {
+        input_tokens: 1_000_000,
+        ..tmrw_provider::Usage::default()
+    };
+    journal.open_session("root", "/w").unwrap();
+    journal.open_child_session("kid", "root", "/w").unwrap();
+    journal.open_child_session("grandkid", "kid", "/w").unwrap();
+    journal.open_session("other", "/w").unwrap();
+    for id in ["root", "kid", "grandkid", "other"] {
+        journal
+            .record_turn_usage(id, "claude-sonnet-4-5", &usage)
+            .unwrap();
+    }
+    for (id, reference) in [("root", "item:a"), ("other", "item:b")] {
+        journal
+            .record_session_work(&tmrw_store::SessionWork {
+                session_id: id.into(),
+                source: Some("tracked:/w".into()),
+                reference: Some(reference.into()),
+                objective: None,
+            })
+            .unwrap();
+    }
+    let one = journal.session_tree_cost_micro_usd("grandkid").unwrap();
+    assert!(one > 0);
+    let spent = journal.tickets_spent_micro_usd("tracked:/w").unwrap();
+    assert_eq!(spent["item:a"], 3 * one);
+    assert_eq!(spent["item:b"], one);
+    assert_eq!(
+        journal.session_tree_cost_micro_usd("root").unwrap(),
+        3 * one
+    );
+    assert_eq!(
+        journal.ticket_spent_usd("tracked:/w", "item:a").unwrap(),
+        3.0 * one as f64 / 1e6
+    );
+}

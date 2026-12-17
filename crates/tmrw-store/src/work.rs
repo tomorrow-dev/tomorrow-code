@@ -347,18 +347,37 @@ impl Journal {
     /// What the sessions linked to the ticket `reference` of `source` cost, in dollars, with
     /// every subagent they started at any depth: the budget of a ticket covers its subagents.
     pub fn ticket_spent_usd(&self, source: &str, reference: &str) -> Result<f64, Error> {
-        let micro: i64 = self.conn.query_row(
-            "WITH RECURSIVE tree(id) AS (
-                 SELECT session_id FROM session_work WHERE source = ?1 AND reference = ?2
+        let micro = self.tickets_spent_micro_usd(source)?;
+        Ok(micro.get(reference).copied().unwrap_or(0) as f64 / 1e6)
+    }
+
+    /// What the sessions linked to each ticket of `source` cost, in millionths of a dollar, with
+    /// every subagent they started at any depth, read in one query; tickets that cost nothing
+    /// are absent.
+    pub fn tickets_spent_micro_usd(
+        &self,
+        source: &str,
+    ) -> Result<std::collections::BTreeMap<String, u64>, Error> {
+        let mut statement = self.conn.prepare_cached(
+            "WITH RECURSIVE tree(reference, id) AS (
+                 SELECT DISTINCT reference, session_id FROM session_work
+                 WHERE source = ?1 AND reference IS NOT NULL
                  UNION
-                 SELECT s.id FROM sessions s JOIN tree t ON s.parent_id = t.id
+                 SELECT t.reference, s.id FROM sessions s JOIN tree t ON s.parent_id = t.id
              )
-             SELECT COALESCE(SUM(cost_micro_usd), 0) FROM turn_usage
-             WHERE session_id IN (SELECT id FROM tree)",
-            params![source, reference],
-            |row| row.get(0),
+             SELECT t.reference, COALESCE(SUM(u.cost_micro_usd), 0)
+             FROM tree t JOIN turn_usage u ON u.session_id = t.id
+             GROUP BY t.reference",
         )?;
-        Ok(micro.max(0) as f64 / 1e6)
+        let rows = statement.query_map([source], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })?;
+        let mut spent = std::collections::BTreeMap::new();
+        for row in rows {
+            let (reference, micro) = row?;
+            spent.insert(reference, u64::try_from(micro).unwrap_or(0));
+        }
+        Ok(spent)
     }
 
     /// The budget in dollars the last observation of the ticket sets with a `budget:<usd>`
@@ -470,6 +489,22 @@ impl Journal {
             |row| row.get(0),
         )?;
         Ok(u64::try_from(live.saturating_add(retained)).unwrap_or(0))
+    }
+
+    /// The cost of the session `id` with every subagent it started at any depth.
+    pub fn session_tree_cost_micro_usd(&self, id: &str) -> Result<u64, Error> {
+        let micro: i64 = self.conn.query_row(
+            "WITH RECURSIVE tree(id) AS (
+                 SELECT ?1
+                 UNION
+                 SELECT s.id FROM sessions s JOIN tree t ON s.parent_id = t.id
+             )
+             SELECT COALESCE(SUM(cost_micro_usd), 0) FROM turn_usage
+             WHERE session_id IN (SELECT id FROM tree)",
+            [id],
+            |row| row.get(0),
+        )?;
+        Ok(u64::try_from(micro).unwrap_or(0))
     }
 
     /// The cost and the cache of `sessions`, the first 500 of them.

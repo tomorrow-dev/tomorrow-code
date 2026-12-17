@@ -878,6 +878,10 @@ pub struct BacklogItem {
     /// Its steps, the PR nodes of its ticket in the order planned; empty before the pilot plans it.
     #[serde(default)]
     pub steps: Vec<BacklogStep>,
+    /// What the sessions linked to the ticket and their subagents cost, in millionths of a
+    /// dollar, as its budget counts it.
+    #[serde(default)]
+    pub spent_micro_usd: u64,
     /// The items the pilot started with it, as one batch (ADR 0023); empty when it is alone.
     #[serde(default)]
     pub batch: Vec<String>,

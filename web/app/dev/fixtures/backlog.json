@@ -75,6 +75,7 @@
       "links": [],
       "assignee": "agent",
       "updated_at": 1800,
+      "spent_micro_usd": 0,
       "steps": [
         {
           "title": "Formulaire de carte Stripe Elements",
@@ -158,6 +159,7 @@
       "updated_at": 3600,
       "proof": null,
       "fields": { "decision": "Clos : la facture sort déjà de Stripe, l'envoi par e-mail n'apporte rien." },
+      "spent_micro_usd": 0,
       "steps": [
         {
           "title": "Générer la facture en PDF",

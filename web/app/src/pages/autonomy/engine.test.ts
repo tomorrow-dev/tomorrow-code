@@ -12,6 +12,7 @@ const item = (over: Partial<BacklogItem> = {}): BacklogItem =>
     status: "todo",
     criteria: [],
     steps: [],
+    spent_micro_usd: 0,
     assignee: "agent",
     updated_at: 0,
     done_at: null,

@@ -137,6 +137,7 @@ pub(super) fn read(
     let mut steps = tmrw_store::ticket_steps(graph).unwrap_or_default();
     let mut batches = tmrw_store::ticket_batches(graph).unwrap_or_default();
     let ledger = tmrw_store::MissionLedger::open(graph).ok();
+    let spending = tmrw_store::Journal::open(graph).ok();
     let done_at: std::collections::BTreeMap<&str, i64> = journal
         .deliveries
         .iter()
@@ -156,6 +157,11 @@ pub(super) fn read(
             continue;
         };
         let project = root.display().to_string();
+        let spent = spending
+            .as_ref()
+            .zip(super::source_id(root))
+            .and_then(|(journal, source)| journal.tickets_spent_micro_usd(&source).ok())
+            .unwrap_or_default();
         // The tokens the journal counted for each ticket recalibrate its weight once delivered.
         let real: std::collections::BTreeMap<&str, Option<u64>> = items
             .iter()
@@ -221,6 +227,10 @@ pub(super) fn read(
                 .flatten();
             let steps = steps.remove(&ticket(root, &item.id)).unwrap_or_default();
             let mut web = web_item(&store, item, &items, &project, done, steps);
+            web.spent_micro_usd = spent
+                .get(&format!("item:{}", item.id))
+                .copied()
+                .unwrap_or(0);
             web.batch = batches
                 .remove(&ticket(root, &item.id))
                 .unwrap_or_default()
@@ -916,6 +926,7 @@ fn web_item(
         body: body_of(&item.body),
         progress: Some(percent(TicketProgress::proven(item).ratio())),
         batch: Vec::new(),
+        spent_micro_usd: 0,
         steps: steps
             .into_iter()
             .map(|step| BacklogStep {

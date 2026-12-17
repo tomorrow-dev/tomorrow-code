@@ -249,6 +249,7 @@ function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
       fields: {},
       inferred: [],
       steps: [],
+      spent_micro_usd: 0,
       batch: [],
       sheet: emptySheet(),
     });
@@ -305,6 +306,7 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       fields: {},
       inferred: [],
       steps: [],
+      spent_micro_usd: 0,
       batch: [],
       sheet: emptySheet(),
     });
