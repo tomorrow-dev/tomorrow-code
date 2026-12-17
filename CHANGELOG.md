@@ -16,6 +16,26 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
+#### Nouveautés
+
+- « À toi » liste partout la même chose, au même compte : questions sans ticket, skills proposés avec leur ticket, permis et relectures. Le parcours Décider les prend toutes.
+- Le pilote dit une seule fois pourquoi il s'arrête, et range l'avis quand l'arrêt est levé.
+- Le rewind ne remet que ce que l'agent a changé et garde ce que tu as modifié entre-temps.
+- Le TUI n'a plus d'écran de premier lancement : l'objectif et le squelette passent par `/project`, le niveau d'autonomie par `/config`.
+- Appairage du téléphone : le QR pointe vers l'adresse Tailscale Serve, et `tmrw web pair` dit quoi lancer quand le lien reste local.
+- Capacité : le coût de la semaine sans abonnement, et les dépenses d'un ticket comptent ses sous-agents.
+- Le client web exige Node 22.18 ; la release compile ses cibles l'une après l'autre sur une machine de moins de 24 Gio.
+
+#### What's new
+
+- « À toi » lists the same things everywhere, with the same count: questions without a ticket, proposed skills with their ticket, permits and reviews. The Decide walk takes them all.
+- The pilot tells once why it stops, and puts the notice away when the stop lifts.
+- Rewind puts back only what the agent changed and keeps what you changed meanwhile.
+- The TUI has no first-launch screen anymore: goal and skeleton go through `/project`, the autonomy level through `/config`.
+- Phone pairing: the QR points to the Tailscale Serve address, and `tmrw web pair` says what to run when the link stays local.
+- Capacity: the week's cost without a subscription, and a ticket's spending counts its subagents.
+- The web client requires Node 22.18; the release builds its targets one after the other on a machine under 24 GiB.
+
 ## 0.1.19 (2026-12-17)
 
 #### Nouveautés
