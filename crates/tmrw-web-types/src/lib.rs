@@ -1202,6 +1202,9 @@ pub enum PaceCode {
     /// Slowed down: a window of the quota would run out before its reset, the pilot keeps the
     /// places that bring it there right at the reset, their number.
     QuotaPaced,
+    /// Slowed down: the 7-day window is past its mark, one step at a time until it is spent; the
+    /// share of it used, then the hour it resets.
+    QuotaSlow,
 }
 
 /// Where a setting in force comes from.

@@ -315,6 +315,8 @@ export const en: Record<CoreKey, string> = {
   "pace.sources": "The project has two sources of items: keep only one.",
   "pace.quota_paced":
     "Slowed down: the quota is used faster than it resets; places kept until the reset: {a}.",
+  "pace.quota_slow":
+    "Slowed by the quota: 7-day window at {a} %, one step at a time up to 95 %, then a pause (resumes {b}).",
   "pace.quota": "Paused until the quota resets ({a}), it resumes by itself.",
   "pace.off_hours":
     "Paused for the off hours: the default account used {a} % of its window, the rest is kept for you. It starts again at 7:00 on a working day.",

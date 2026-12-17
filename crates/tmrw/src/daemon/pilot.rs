@@ -839,6 +839,9 @@ pub(super) struct Lane<'a> {
     /// The places the quota leaves when a window would run out before its reset at the pace so
     /// far: the pilot slows down to them instead of stopping.
     pub(super) paced: Option<usize>,
+    /// The 7-day window is past its mark but not spent: the pilot runs one step at a time
+    /// machine-wide; the share used (%) and the hour it resets.
+    pub(super) slow: Option<(u8, String)>,
 }
 
 /// The pilots of the projects the daemon knows, each with its own root: the folders of
@@ -1292,6 +1295,22 @@ impl Pilots {
             let filed = pilot.advance(graph, runs, places, go, &order).await?;
             self.filed.append(&mut pilot.taken);
             let reason = (!filed).then(|| match (lane.held)(&root) {
+                // The 7-day window slows the machine to one step: said with its use and reset,
+                // never as places kept.
+                _ if lane.slow.is_some()
+                    && pilot.idle.as_ref().is_some_and(|idle| {
+                        matches!(idle.code, PaceCode::Full | PaceCode::Wip)
+                    }) =>
+                {
+                    let (used, reset) = lane.slow.clone().unwrap_or_default();
+                    Why::new(
+                        PaceCode::QuotaSlow,
+                        format!(
+                            "slowed by the quota: 7-day window at {used} %, one step at a time until 95 %, a pause after (resumes {reset})"
+                        ),
+                    )
+                    .with([used.to_string(), reset])
+                }
                 // The quota left fewer places: the pilot slows down, said with how many.
                 _ if lane.paced.is_some()
                     && pilot.idle.as_ref().is_some_and(|idle| {
@@ -1469,6 +1488,7 @@ mod tests {
             pending: &[],
             quota: None,
             paced: None,
+            slow: None,
         };
 
         pilots.advance(&mut graph, &lane).await.unwrap();
@@ -1506,6 +1526,7 @@ mod tests {
             pending: &[],
             quota: None,
             paced: Some(1),
+            slow: None,
         };
 
         let stops = pilots.advance(&mut graph, &lane).await.unwrap();
@@ -1542,6 +1563,7 @@ mod tests {
             pending: &[],
             quota: None,
             paced: None,
+            slow: None,
         };
 
         pilots.advance(&mut graph, &lane).await.unwrap();
@@ -1577,6 +1599,7 @@ mod tests {
             pending: &[],
             quota: None,
             paced: None,
+            slow: None,
         };
 
         pilots.advance(&mut graph, &lane).await.unwrap();
@@ -1818,6 +1841,7 @@ mod tests {
             pending: &[],
             quota: None,
             paced: None,
+            slow: None,
         };
         pilots.advance(&mut graph, &lane).await.unwrap();
         let paces = pilots.take_paces();
@@ -2087,6 +2111,7 @@ mod tests {
             pending: &[],
             quota: None,
             paced: None,
+            slow: None,
         };
 
         let stops = pilots.advance(&mut graph, &lane).await.unwrap();

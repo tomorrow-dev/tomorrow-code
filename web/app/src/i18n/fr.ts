@@ -323,6 +323,8 @@ export const fr = {
   "pace.sources": "Le projet a deux sources d'éléments : garde-en une seule.",
   "pace.quota_paced":
     "Ralenti : le quota s'use plus vite qu'il ne se renouvelle ; places gardées jusqu'à la remise à zéro : {a}.",
+  "pace.quota_slow":
+    "Ralenti par le quota : fenêtre 7 j à {a} %, une étape à la fois jusqu'à 95 %, pause ensuite (reprise {b}).",
   "pace.quota": "En pause jusqu'à la réinitialisation du quota ({a}), reprise automatique.",
   "pace.off_hours":
     "En pause hors des heures de travail : le compte par défaut a utilisé {a} % de sa fenêtre, le reste t'est gardé. Reprise à 7 h un jour ouvré.",

@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use tmrw_core::SPENT_AT;
 use tmrw_provider::{AccountRegistry, Method};
 
 use super::jobs::{Card, JobState, Jobs, Kind};
@@ -43,12 +44,22 @@ pub(super) struct Room {
     /// Dedicated to the Autopilot (`tmrw auth autopilot`): no share of it is kept for a person.
     pub autopilot: bool,
     pub fullest: f64,
+    pub five_hour: f64,
+    pub seven_day: f64,
+    /// When the 7-day window resets, if it says.
+    pub seven_day_reset: Option<u64>,
     pub reopens: Option<u64>,
 }
 
 impl Room {
     fn has_room(&self) -> bool {
         self.fullest < SOON
+    }
+
+    /// The 7-day window is past the mark without being spent, the 5 h one has room: the pilot
+    /// slows down instead of waiting for the reset.
+    fn slows(&self) -> bool {
+        self.seven_day >= SOON && self.seven_day < SPENT_AT && self.five_hour < SOON
     }
 
     fn id(&self) -> String {
@@ -67,13 +78,21 @@ pub(super) fn rooms(path: &Path, now: u64) -> Vec<Room> {
         .iter()
         .filter(|account| account.method == Method::Oauth)
         .map(|account| {
-            let windows: Vec<&tmrw_provider::Window> = account
+            let open = |window: Option<&tmrw_provider::Window>| {
+                window
+                    .filter(|window| window.reset.is_none_or(|reset| reset > now))
+                    .cloned()
+            };
+            let five_hour = account
                 .quota
-                .iter()
-                .flat_map(|quota| [quota.five_hour.as_ref(), quota.seven_day.as_ref()])
-                .flatten()
-                .filter(|window| window.reset.is_none_or(|reset| reset > now))
-                .collect();
+                .as_ref()
+                .and_then(|quota| open(quota.five_hour.as_ref()));
+            let seven_day = account
+                .quota
+                .as_ref()
+                .and_then(|quota| open(quota.seven_day.as_ref()));
+            let windows: Vec<&tmrw_provider::Window> =
+                five_hour.iter().chain(seven_day.iter()).collect();
             Room {
                 provider: account.provider.clone(),
                 name: account.name.clone(),
@@ -83,6 +102,9 @@ pub(super) fn rooms(path: &Path, now: u64) -> Vec<Room> {
                     .iter()
                     .map(|window| window.utilization)
                     .fold(0.0, f64::max),
+                five_hour: five_hour.as_ref().map_or(0.0, |window| window.utilization),
+                seven_day: seven_day.as_ref().map_or(0.0, |window| window.utilization),
+                seven_day_reset: seven_day.as_ref().and_then(|window| window.reset),
                 reopens: windows
                     .iter()
                     .filter(|window| window.utilization >= SOON)
@@ -277,28 +299,37 @@ impl Steward {
         steps
     }
 
-    /// The account the pilot starts its next item on: `Ok(None)` the default one, `Ok(Some)` the
-    /// name of another of the provider with room; `Err` the hour the window of the default one
-    /// reopens, the pilot waiting in the queue until then.
-    pub(super) fn pick(&self, rooms: &[Room], now: u64) -> Result<Option<String>, u64> {
+    /// The account the pilot starts its next item on, or why it does not start at the pace it
+    /// has: see [`PilotAccount`].
+    pub(super) fn pick(&self, rooms: &[Room], now: u64) -> PilotAccount {
         let Some(default) = rooms
             .iter()
             .find(|room| room.provider == PROVIDER && room.default)
         else {
-            return Ok(None);
+            return PilotAccount::Default;
         };
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        if default.has_room() {
-            // The window reopened: the pilot goes on.
+        let free_pilot = |kept: &mut Kept| {
             let before = kept.queue.len();
             kept.queue.retain(|waiting| waiting.session.is_some());
             if kept.queue.len() != before {
-                self.save(&kept);
+                self.save(kept);
             }
-            return Ok(None);
+        };
+        if default.has_room() {
+            // The window reopened: the pilot goes on.
+            free_pilot(&mut kept);
+            return PilotAccount::Default;
         }
         if let Some(to) = other(rooms, PROVIDER) {
-            return Ok(Some(to.name.clone()));
+            return PilotAccount::Other(to.name.clone());
+        }
+        if default.slows() {
+            free_pilot(&mut kept);
+            return PilotAccount::Slow {
+                used: default.seven_day,
+                reset: default.seven_day_reset.unwrap_or(now + UNKNOWN_RESET),
+            };
         }
         let reopens = default.reopens.unwrap_or(now + UNKNOWN_RESET);
         if !kept.queue.iter().any(|waiting| waiting.session.is_none()) {
@@ -309,8 +340,22 @@ impl Steward {
             });
             self.save(&kept);
         }
-        Err(reopens)
+        PilotAccount::Wait(reopens)
     }
+}
+
+/// Where the pilot starts its next item.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum PilotAccount {
+    /// The default account, which has room.
+    Default,
+    /// Another account of the provider with room.
+    Other(String),
+    /// The 7-day window of the default account is past the mark, not spent: one step at a time,
+    /// its use (0..1) and the reset (Unix seconds).
+    Slow { used: f64, reset: u64 },
+    /// No room: the hour the window reopens, the pilot waiting in the queue until then.
+    Wait(u64),
 }
 
 /// The least full account of `provider` that has room.
@@ -645,8 +690,44 @@ mod tests {
             default,
             autopilot: false,
             fullest,
+            five_hour: fullest,
+            seven_day: 0.0,
+            seven_day_reset: None,
             reopens: (fullest >= SOON).then_some(reopens),
         }
+    }
+
+    fn week(name: &str, seven_day: f64, five_hour: f64) -> Room {
+        Room {
+            fullest: seven_day.max(five_hour),
+            five_hour,
+            seven_day,
+            seven_day_reset: Some(9_000),
+            reopens: Some(if five_hour >= SOON { 100 } else { 9_000 }),
+            ..room(name, true, 0.0, 0)
+        }
+    }
+
+    #[test]
+    fn past_the_mark_of_the_week_the_pilot_slows_down_then_waits_at_the_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let steward = steward(dir.path());
+        assert_eq!(
+            steward.pick(&[week("perso", 0.88, 0.1)], 0),
+            PilotAccount::Slow {
+                used: 0.88,
+                reset: 9_000
+            }
+        );
+        assert!(steward.queue().is_empty(), "the pilot does not wait in the queue");
+        assert_eq!(
+            steward.pick(&[week("perso", 0.96, 0.1)], 0),
+            PilotAccount::Wait(9_000)
+        );
+        assert_eq!(
+            steward.pick(&[week("perso", 0.5, 0.9)], 0),
+            PilotAccount::Wait(100)
+        );
     }
 
     #[test]
@@ -747,8 +828,8 @@ mod tests {
                 reopens: 3_600
             }]
         );
-        assert_eq!(steward.pick(&rooms, 0), Err(7_200));
-        assert_eq!(steward.pick(&rooms, 0), Err(7_200), "queued once");
+        assert_eq!(steward.pick(&rooms, 0), PilotAccount::Wait(7_200));
+        assert_eq!(steward.pick(&rooms, 0), PilotAccount::Wait(7_200), "queued once");
         assert_eq!(
             steward.queue(),
             [
@@ -765,9 +846,9 @@ mod tests {
             ]
         );
         let full = [room("perso", true, 0.90, 7_200), room("pro", false, 0.2, 0)];
-        assert_eq!(steward.pick(&full, 0), Ok(Some("pro".into())));
+        assert_eq!(steward.pick(&full, 0), PilotAccount::Other("pro".into()));
         let fresh = [room("perso", true, 0.2, 0)];
-        assert_eq!(steward.pick(&fresh, 0), Ok(None));
+        assert_eq!(steward.pick(&fresh, 0), PilotAccount::Default);
     }
 
     #[test]
@@ -799,7 +880,7 @@ mod tests {
             let steward = steward(dir.path());
             steward.look(&[seen("s1", None, JobState::Working)], &full, 0);
             steward.look(&[seen("s1", None, JobState::Idle)], &full, 10);
-            assert_eq!(steward.pick(&full, 10), Err(3_600));
+            assert_eq!(steward.pick(&full, 10), PilotAccount::Wait(3_600));
         }
         // The daemon starts again: the queue is read back from its file.
         let steward = steward(dir.path());
@@ -814,7 +895,7 @@ mod tests {
         );
         assert_eq!(steward.look(&exited, &full, 3_700), [], "resumed once");
         let reopened = [room("perso", true, 0.0, 0)];
-        assert_eq!(steward.pick(&reopened, 3_600), Ok(None));
+        assert_eq!(steward.pick(&reopened, 3_600), PilotAccount::Default);
         assert_eq!(steward.queue(), [], "the pilot goes on");
     }
 
@@ -885,7 +966,7 @@ mod tests {
         assert_eq!(open.resumes_at, None);
         let steward = Steward::open(queue.clone());
         let full = rooms(&registry, 0);
-        assert_eq!(steward.pick(&full, 0), Err(3_600));
+        assert_eq!(steward.pick(&full, 0), PilotAccount::Wait(3_600));
         let held = standing(&registry, &queue, Some("perso"), None, 0).unwrap();
         assert_eq!(held.resumes_at, Some(3_600));
     }

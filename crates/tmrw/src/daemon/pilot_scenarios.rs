@@ -399,6 +399,7 @@ async fn a_question_on_one_item_holds_only_that_item() {
         pending: &pending,
         quota: None,
         paced: None,
+        slow: None,
     };
     for _ in 0..2 {
         let stops = bench
@@ -736,6 +737,7 @@ async fn a_question_on_the_first_item_of_a_new_project_lets_the_next_one_start()
         pending: &pending,
         quota: None,
         paced: None,
+        slow: None,
     };
     for _ in 0..2 {
         bench
@@ -1283,6 +1285,7 @@ async fn a_project_without_backlog_says_it_has_no_ticket_yet() {
         pending: &[],
         quota: None,
         paced: None,
+        slow: None,
     };
     bench
         .executor
@@ -1845,6 +1848,7 @@ async fn the_pace_counts_the_steps_that_run_not_the_items_in_flight() {
         pending: &[],
         quota: None,
         paced: Some(1),
+        slow: None,
     };
     bench
         .executor
@@ -1982,6 +1986,7 @@ async fn a_quota_pause_told_before_a_restart_goes_once_the_quota_serves_again() 
         pending: &[],
         quota: Some("5h 100 % · 2026-12-13 18:00 UTC"),
         paced: None,
+        slow: None,
     };
     let stops = bench
         .executor
@@ -2035,6 +2040,7 @@ async fn an_item_asked_during_a_quota_pause_stays_to_do_and_starts_at_the_reset(
         pending: &[],
         quota: Some("5h 100 % · 2026-12-13 18:00 UTC"),
         paced: None,
+        slow: None,
     };
     let ticket = bench.ticket(&id);
     let filed = |bench: &Bench| {

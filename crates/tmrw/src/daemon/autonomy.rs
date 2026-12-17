@@ -13,7 +13,7 @@ use tmrw_context::AgentRole;
 use tmrw_core::{
     Admission, Bounds, Estimate, Event, Footprints, GoalPlan, InboxEntry, InboxKind, InboxState,
     Load, Mechanics, Method, MethodPhase, NodeMemory, Router, SessionId, SupervisorBrief,
-    SupervisorDecision, SupervisorEvent, WindowPace,
+    QuotaWindow, SupervisorDecision, SupervisorEvent, WindowPace,
 };
 use tmrw_provider::AccountRegistry;
 use tmrw_store::{
@@ -117,6 +117,8 @@ pub(super) struct Executor {
     probe: Option<super::quota::Probe>,
     /// The account the nodes start on while the default one is full.
     account: Option<String>,
+    /// The 7-day window slows the pilot to one step: its use (%) and the hour it resets.
+    slow: Option<(u8, String)>,
     /// When the periodic sweep of the idle build caches last ran.
     swept: Instant,
     /// The trust projects earn before their deliveries merge by themselves (D4a); unset in tests.
@@ -265,6 +267,7 @@ impl Executor {
             quota: None,
             probe: None,
             account: None,
+            slow: None,
             swept: Instant::now(),
             trust: None,
             judged: Instant::now() - HEALTH_EVERY,
@@ -446,14 +449,25 @@ impl Executor {
                 pending: &pending,
                 quota: quota.as_deref(),
                 paced,
+                slow: self.slow.clone(),
             };
             if let Ok(changed) = self.pilots.advance(&mut self.graph, &lane).await {
                 for (root, stop) in changed {
                     let reason = stop.as_ref().map(super::pilot::Stop::reason);
                     let _ = file.set_stop(&key(&root), reason.as_deref());
+                    let week = load
+                        .windows
+                        .iter()
+                        .find(|pace| pace.spent() && pace.window() == QuotaWindow::SevenDay);
                     if let Some(reason) = reason
-                        && !matches!(stop, Some(super::pilot::Stop::Quota(_)))
+                        && (!matches!(stop, Some(super::pilot::Stop::Quota(_))) || week.is_some())
                     {
+                        let reason = match week {
+                            Some(pace) if matches!(stop, Some(super::pilot::Stop::Quota(_))) => {
+                                format!("{reason}: 7-day window spent, resumes {}", pause(pace))
+                            }
+                            _ => reason,
+                        };
                         self.notice_stop(&root, &reason);
                     }
                 }
@@ -4005,12 +4019,25 @@ impl Executor {
 
     async fn start_ready(&mut self, load: &Load, modes: &super::autopilot::Modes) {
         self.release_places().await;
+        self.slow = None;
+        let mut slow_wait = None;
         if let Some(quota) = &self.quota {
+            use super::quota::PilotAccount;
             let now = super::quota::now();
             let rooms = super::quota::rooms(self.registry.path(), now);
             match quota.pick(&rooms, now) {
-                Ok(account) => self.account = account,
-                Err(reopens) => {
+                PilotAccount::Default => self.account = None,
+                PilotAccount::Other(name) => self.account = Some(name),
+                PilotAccount::Slow { used, reset } => {
+                    self.account = None;
+                    let used = (used * 100.0).round() as u8;
+                    slow_wait = Some(format!(
+                        "slowed by the quota: 7-day window at {used} %, one step at a time until 95 %, a pause after (resumes {})",
+                        hour(reset)
+                    ));
+                    self.slow = Some((used, hour(reset)));
+                }
+                PilotAccount::Wait(reopens) => {
                     let wait = format!("the usage windows are full: resumes at {}", hour(reopens));
                     for node in self.graph.ready() {
                         self.waits.insert(node.id, wait.clone());
@@ -4042,6 +4069,7 @@ impl Executor {
         self.waits
             .retain(|id, _| ready.iter().any(|node| node.id == *id));
         let mut load = load.clone();
+        let mut started = 0usize;
         let mut prepared = false;
         let mut short = BTreeMap::new();
         let now = now_secs();
@@ -4056,6 +4084,12 @@ impl Executor {
             .map(|node| (self.root_of(node), super::item_script::files(&node.title)))
             .collect();
         for node in ready {
+            if let Some(wait) = &slow_wait
+                && (running > 0 || started > 0)
+            {
+                self.waits.insert(node.id, wait.clone());
+                continue;
+            }
             let files = if node.kind == NodeKind::Pr {
                 super::item_script::files(&node.title)
             } else {
@@ -4109,6 +4143,7 @@ impl Executor {
             match self.launch(&node) {
                 Ok(()) => {
                     running += 1;
+                    started += 1;
                     load.reserve(expected);
                     if !files.is_empty() {
                         changing.push((root, files));
