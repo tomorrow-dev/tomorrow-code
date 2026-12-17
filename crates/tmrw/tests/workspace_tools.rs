@@ -40,6 +40,13 @@ fn main() {
         let _ = tmrw::session::serve_workspace_tools(work);
         return;
     }
+    // A workspace has a private `/tmp`, where a binary built under it cannot be started again.
+    let exe = std::env::current_exe().unwrap();
+    if exe.starts_with("/tmp") || std::env::var_os("TMPDIR").is_some_and(|tmp| exe.starts_with(tmp))
+    {
+        eprintln!("skipped: the test binary is under a temporary directory the workspace hides");
+        return;
+    }
     let runtime = tokio::runtime::Runtime::new().unwrap();
     runtime.block_on(the_tools_share_the_workspace_and_leave_the_host_alone());
     runtime.block_on(committed_work_is_integrated_into_main());

@@ -355,9 +355,33 @@ impl Snapshots {
 
 #[cfg(test)]
 mod tests {
-    use tmrw_tools::ShadowRepo;
+    use futures::future::BoxFuture;
+    use serde_json::{Value, json};
+    use tmrw_provider::ToolSpec;
+    use tmrw_tools::{Checkpointed, ShadowRepo, Tool};
 
     use super::*;
+
+    /// A tool that writes "after" to the `file_path` of its input, as the Write tool does.
+    struct Writer;
+
+    impl Tool for Writer {
+        fn spec(&self) -> ToolSpec {
+            ToolSpec {
+                defer_loading: false,
+                name: "Writer".into(),
+                description: String::new(),
+                input_schema: json!({}),
+            }
+        }
+
+        fn call(&self, input: Value) -> BoxFuture<'_, Result<String, String>> {
+            Box::pin(async move {
+                std::fs::write(input["file_path"].as_str().unwrap(), "after").unwrap();
+                Ok("done".into())
+            })
+        }
+    }
 
     fn snapshots(checkpoints: Option<Arc<Checkpoints>>) -> (Snapshots, mpsc::Receiver<Event>) {
         let (events, received) = mpsc::channel(4);
@@ -404,8 +428,10 @@ mod tests {
 
         assert_eq!(undone(snapshots.undo().await), Ok(Undo::Nothing));
         snapshots.begin_turn();
-        checkpoints.before_mutation();
-        std::fs::write(&file, "after").unwrap();
+        Checkpointed::new(Writer, checkpoints.clone())
+            .call(json!({ "file_path": file }))
+            .await
+            .unwrap();
 
         let patch = diff(&snapshots, &mut events, DiffScope::LastTurn).await;
         assert!(

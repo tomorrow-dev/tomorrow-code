@@ -1312,11 +1312,8 @@ mod tests {
         assert_eq!(undo_whole(&checkpoints), None);
     }
 
-    /// Writes `content` to `path`; `by_path` says whether the input names the file (Write) or
-    /// not (a command that changes it).
-    struct Writer {
-        by_path: bool,
-    }
+    /// Writes "by the agent" to the input `path`.
+    struct Writer;
 
     impl Tool for Writer {
         fn spec(&self) -> ToolSpec {
@@ -1350,7 +1347,7 @@ mod tests {
         let project = Project::new();
         project.write("b.txt", "b0");
         let checkpoints = Arc::new(project.checkpoints("s1"));
-        let tool = Checkpointed::new(Writer { by_path: true }, checkpoints.clone());
+        let tool = Checkpointed::new(Writer, checkpoints.clone());
 
         checkpoints.begin_turn();
         tool.call(written(&project, "a.txt", true)).await.unwrap();
@@ -1373,7 +1370,7 @@ mod tests {
         let project = Project::new();
         project.write("keep.txt", "k0");
         let checkpoints = Arc::new(project.checkpoints("s1"));
-        let tool = Checkpointed::new(Writer { by_path: false }, checkpoints.clone());
+        let tool = Checkpointed::new(Writer, checkpoints.clone());
 
         checkpoints.begin_turn();
         tool.call(written(&project, "d.txt", false)).await.unwrap();
@@ -1391,7 +1388,7 @@ mod tests {
         let project = Project::new();
         project.write("b.txt", "b0");
         let checkpoints = Arc::new(project.checkpoints("s1"));
-        let tool = Checkpointed::new(Writer { by_path: true }, checkpoints.clone());
+        let tool = Checkpointed::new(Writer, checkpoints.clone());
 
         checkpoints.begin_turn();
         tool.call(written(&project, "a.txt", true)).await.unwrap();

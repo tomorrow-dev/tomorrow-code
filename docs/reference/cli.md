@@ -133,6 +133,8 @@ Every command and subcommand of `tmrw`, with its options and arguments.
     - [`tmrw project add`](#tmrw-project-add)
     - [`tmrw project clone`](#tmrw-project-clone)
     - [`tmrw project list`](#tmrw-project-list)
+    - [`tmrw project goal`](#tmrw-project-goal)
+    - [`tmrw project skeleton`](#tmrw-project-skeleton)
     - [`tmrw project remove`](#tmrw-project-remove)
     - [`tmrw project delete`](#tmrw-project-delete)
     - [`tmrw project host`](#tmrw-project-host)
@@ -1733,7 +1735,7 @@ Create, add, clone, list and archive the projects of the registry
 tmrw project [OPTIONS] <COMMAND>
 ```
 
-Subcommands: [`new`](#tmrw-project-new), [`identity`](#tmrw-project-identity), [`publish`](#tmrw-project-publish), [`add`](#tmrw-project-add), [`clone`](#tmrw-project-clone), [`list`](#tmrw-project-list), [`remove`](#tmrw-project-remove), [`delete`](#tmrw-project-delete), [`host`](#tmrw-project-host).
+Subcommands: [`new`](#tmrw-project-new), [`identity`](#tmrw-project-identity), [`publish`](#tmrw-project-publish), [`add`](#tmrw-project-add), [`clone`](#tmrw-project-clone), [`list`](#tmrw-project-list), [`goal`](#tmrw-project-goal), [`skeleton`](#tmrw-project-skeleton), [`remove`](#tmrw-project-remove), [`delete`](#tmrw-project-delete), [`host`](#tmrw-project-host).
 
 ## tmrw project new
 
@@ -1805,6 +1807,27 @@ List the projects by group
 
 ```text
 tmrw project list [OPTIONS]
+```
+
+## tmrw project goal
+
+Propose a draft roadmap of the current project from its repository and GOAL; `--accept` approves the proposed items
+
+```text
+tmrw project goal [OPTIONS] [TEXT]...
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `[TEXT]...` |  |  |  |  |
+| `--accept` |  |  |  |  |
+
+## tmrw project skeleton
+
+Add the skeleton of a new project to the current project's backlog
+
+```text
+tmrw project skeleton [OPTIONS]
 ```
 
 ## tmrw project remove

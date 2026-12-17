@@ -129,6 +129,8 @@
 - `tmrw project add` — Register an existing folder (the current one by default)
 - `tmrw project clone` — Clone a repository (a URL or org/repo) in the workspace, or the group of its org, and register it
 - `tmrw project list` — List the projects by group
+- `tmrw project goal` — Propose a draft roadmap of the current project from its repository and GOAL; `--accept` approves the proposed items
+- `tmrw project skeleton` — Add the skeleton of a new project to the current project's backlog
 - `tmrw project remove` — Archive a project (by id, folder or name; the current one by default): it leaves the lists, nothing is deleted
 - `tmrw project delete` — Delete a project for good: it leaves the registry, its pilot settings and the `.tmrw` of its worktrees go, and its sessions and decisions are hidden in the journal (which stays append-only).
 - `tmrw project host` — The host the new sessions of a project or group go to when it is online with room (`preferredHost`); without HOST, the router chooses again

@@ -4,7 +4,7 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use futures::StreamExt;
@@ -93,6 +93,21 @@ impl Project {
         std::fs::create_dir_all(&home).unwrap();
         std::fs::write(home.join("settings.json"), user.to_string()).unwrap();
         project
+    }
+
+    /// Whether the crate lies under `/tmp` or `$TMPDIR`, which the sandbox always lets commands
+    /// write to: nothing is outside it, so the tests of confinement say so and stop.
+    fn inside_the_writable_tmp() -> bool {
+        let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let tmp = std::env::var_os("TMPDIR").map(PathBuf::from);
+        let inside =
+            crate_dir.starts_with("/tmp") || tmp.is_some_and(|tmp| crate_dir.starts_with(tmp));
+        if inside {
+            eprintln!(
+                "skipped: the crate is under a temporary directory the sandbox leaves writable"
+            );
+        }
+        inside
     }
 
     fn work(&self) -> PathBuf {
@@ -296,6 +311,9 @@ async fn a_command_cannot_leave_the_proxy() {
 
 #[tokio::test]
 async fn writes_stay_in_the_working_directory_and_the_allowed_paths() {
+    if Project::inside_the_writable_tmp() {
+        return;
+    }
     let sandbox = json!({ "enabled": true, "autoAllowBashIfSandboxed": true });
     let Some((project, outcome)) = Project::sandboxed(
         sandbox,
@@ -516,6 +534,9 @@ async fn an_excluded_command_runs_outside_the_sandbox() {
 
 #[tokio::test]
 async fn a_repository_cannot_loosen_the_sandbox() {
+    if Project::inside_the_writable_tmp() {
+        return;
+    }
     let user = json!({ "sandbox": { "enabled": true, "autoAllowBashIfSandboxed": true } });
     let Some((project, _)) = Project::sandboxed_with(json!({}), user.clone(), "true", &[]).await
     else {
@@ -646,6 +667,9 @@ impl Project {
 
 #[tokio::test]
 async fn the_sandbox_turned_off_in_the_session_lets_the_next_command_out_at_once() {
+    if Project::inside_the_writable_tmp() {
+        return;
+    }
     if which("bwrap").is_none() {
         eprintln!("skipped: `bwrap` is not installed");
         return;
@@ -667,6 +691,9 @@ async fn the_sandbox_turned_off_in_the_session_lets_the_next_command_out_at_once
 
 #[tokio::test]
 async fn the_sandbox_turned_on_in_the_session_confines_the_next_command_at_once() {
+    if Project::inside_the_writable_tmp() {
+        return;
+    }
     if which("bwrap").is_none() {
         eprintln!("skipped: `bwrap` is not installed");
         return;
@@ -750,6 +777,9 @@ fn git(dir: &std::path::Path, args: &[&str]) -> String {
 /// mounts that protect missing paths are neither listed by git nor committed.
 #[tokio::test]
 async fn a_session_in_an_agent_worktree_commits_its_work_and_nothing_else() {
+    if Project::inside_the_writable_tmp() {
+        return;
+    }
     if which("git").is_none() || which("bwrap").is_none() {
         eprintln!("skipped: `git` or `bwrap` is not installed");
         return;

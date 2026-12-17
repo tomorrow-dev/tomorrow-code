@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 #[path = "../fake_model/mod.rs"]
-mod fake_model;
+pub mod fake_model;
 use fake_model::{FakeModel, Reply, Script, Seen};
 
 /// How long the whole delivery may take; each wait is bounded by a condition, never a sleep.

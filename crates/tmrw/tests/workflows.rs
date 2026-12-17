@@ -2,8 +2,6 @@
 //! (nothing leaves the machine) returns each result although one agent dies as it starts, and the
 //! agents of a ticket count at its cost.
 
-#[path = "fake_model/mod.rs"]
-mod fake_model;
 mod pilot_world;
 
 use std::io::{Read, Write};
@@ -14,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use fake_model::{FakeModel, Reply, Script, Seen};
+use pilot_world::fake_model::{FakeModel, Reply, Script, Seen};
 use serde_json::{Value, json};
 use tmrw_core::CallStatus;
 use tmrw_tools::SubagentEnd;
@@ -160,6 +158,10 @@ impl WorkflowWorld {
             .unwrap()
     }
 
+    #[allow(
+        clippy::zombie_processes,
+        reason = "the daemon outlives the call; the test stops it by command"
+    )]
     fn start(&self) {
         let log = std::fs::File::create(self.path("daemon.out")).unwrap();
         self.command(env!("CARGO_BIN_EXE_tmrw"))
