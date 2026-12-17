@@ -1252,6 +1252,47 @@ pub(crate) fn closed_by_person(data: &Path, root: &Path, id: &str) {
     });
 }
 
+/// The notes of the items the person closed by hand, read in one place: while a note stands,
+/// no beat pulls its item out of done.
+pub(crate) struct ClosedByPerson {
+    data: PathBuf,
+}
+
+impl ClosedByPerson {
+    pub(crate) fn new(data: &Path) -> Self {
+        Self {
+            data: data.to_path_buf(),
+        }
+    }
+
+    /// The notes waiting: the file and its content (root, then id).
+    pub(crate) fn pending(&self) -> impl Iterator<Item = (PathBuf, String)> {
+        std::fs::read_dir(closed_dir(&self.data))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter_map(|file| std::fs::read_to_string(&file).ok().map(|text| (file, text)))
+    }
+
+    /// Whether the item `id` of `root` stays done because the person closed it.
+    pub(crate) fn is_closed(&self, root: &Path, id: &str) -> bool {
+        let same = |other: &Path| {
+            other == root
+                || matches!((other.canonicalize(), root.canonicalize()), (Ok(a), Ok(b)) if a == b)
+        };
+        self.pending().any(|(_, text)| {
+            text.split_once('\n')
+                .is_some_and(|(other, other_id)| other_id.trim() == id && same(Path::new(other)))
+        })
+    }
+
+    /// Drops the note of `id`: its steps are let go or merged.
+    pub(crate) fn release(&self, id: &str) {
+        let _ = std::fs::remove_file(closed_dir(&self.data).join(format!("{id}.txt")));
+    }
+}
+
 /// The person changing the state of an item: the same effects whichever surface they use.
 pub(crate) struct PersonMove {
     data: PathBuf,

@@ -111,6 +111,17 @@ fn an_item_done_by_hand_while_its_step_works_ends_with_its_code_on_main() {
     bench.store().set_status(&id, Status::Done).unwrap();
     super::super::backlog::closed_by_person(bench.journal.parent().unwrap(), &bench.root, &id);
     bench.beat();
+    assert_eq!(
+        bench.status(&id),
+        Status::Done,
+        "stays done at the first beat"
+    );
+    bench.beat();
+    assert_eq!(
+        bench.status(&id),
+        Status::Done,
+        "stays done while the step runs"
+    );
     bench.run_started(step);
     bench.settle();
     bench.check();

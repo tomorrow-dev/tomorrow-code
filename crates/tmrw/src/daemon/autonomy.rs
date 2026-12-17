@@ -534,7 +534,15 @@ impl Executor {
     /// their steps are merged, back in progress, to review, to start again or blocked. The
     /// changes are queued for the end of the beat; returns the items delivered.
     fn settle_items(&mut self) -> Vec<String> {
+        let closed =
+            super::backlog::ClosedByPerson::new(self.journal.parent().unwrap_or(Path::new(".")));
         for (ticket, change) in unmerged_done(&self.graph, |ticket| item_is(ticket, Status::Done)) {
+            // Done set by the person holds while its step ends.
+            let by_person = super::pilot::tracked_item(&ticket)
+                .is_some_and(|(root, id)| closed.is_closed(Path::new(root), id));
+            if by_person && matches!(change, Change::Status(_)) {
+                continue;
+            }
             self.transitions.record(&ticket, change);
         }
         // An item its workflow works on is in progress all along, even when a checkout brought
@@ -3013,14 +3021,9 @@ impl Executor {
     /// in « À toi », and the item is not done); a step with nothing to merge is let go, with its
     /// questions. A step a session still works on is taken at a later beat.
     pub(super) fn let_go_closed(&mut self) {
-        let dir = super::backlog::closed_dir(self.journal.parent().unwrap_or(Path::new(".")));
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            return;
-        };
-        for file in entries.flatten().map(|entry| entry.path()) {
-            let Ok(text) = std::fs::read_to_string(&file) else {
-                continue;
-            };
+        let closed =
+            super::backlog::ClosedByPerson::new(self.journal.parent().unwrap_or(Path::new(".")));
+        for (file, text) in closed.pending().collect::<Vec<_>>() {
             let Some((root, id)) = text.split_once('\n') else {
                 let _ = std::fs::remove_file(&file);
                 continue;
@@ -3032,7 +3035,7 @@ impl Executor {
             {
                 continue;
             }
-            let _ = std::fs::remove_file(&file);
+            closed.release(id.trim());
             for node in steps {
                 close_questions(&self.journal, node.id);
                 let session = node.session_id.clone().unwrap_or_default();
