@@ -48,6 +48,7 @@ mod pty;
 mod queue;
 pub(crate) mod quota;
 mod relaunch;
+mod manifest;
 mod review;
 mod routines;
 mod routing;

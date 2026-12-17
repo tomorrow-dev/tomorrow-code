@@ -7,6 +7,7 @@ use std::process::Command;
 
 use tmrw_context::AgentRole;
 use tmrw_store::{Criterion, MissionLedger};
+use super::manifest::{self, Manifest};
 
 /// Where the diff of a PR starts when the repository does not say its default branch.
 const FALLBACK: &str = "origin/main";
@@ -528,6 +529,14 @@ pub(super) fn adds_dependency(worktree: &Path) -> bool {
     let locks: Vec<&str> = names
         .lines()
         .filter(|name| LOCKS.iter().any(|lock| name.ends_with(lock)))
+        .filter(|lock| {
+            let diff = git(worktree, &["diff", "-U0", &range, "--", lock]).unwrap_or_default();
+            let added: Vec<&str> = manifest::added_lines(&diff)
+                .into_iter()
+                .map(|(_, text)| text)
+                .collect();
+            manifest::locks_external(lock, &added)
+        })
         .collect();
     if locks.is_empty() {
         return false;
@@ -586,13 +595,20 @@ const MANIFESTS: [&str; 4] = [
 
 /// The dependencies (`name version`) the manifests of `worktree` add over `range`.
 fn added_dependencies(worktree: &Path, range: &str) -> Vec<String> {
-    let mut args = vec!["diff", "-U0", range, "--"];
+    let mut args = vec!["diff", "--name-only", range, "--"];
     args.extend(MANIFESTS);
-    git(worktree, &args)
-        .unwrap_or_default()
+    let names = git(worktree, &args).unwrap_or_default();
+    names
         .lines()
-        .filter(|line| line.starts_with('+') && !line.starts_with("+++"))
-        .filter_map(|line| dependency(&line[1..]))
+        .flat_map(|path| {
+            let text = git(worktree, &["show", &format!("HEAD:{path}")]).unwrap_or_default();
+            let manifest = Manifest::read(path, &text);
+            let diff = git(worktree, &["diff", "-U0", range, "--", path]).unwrap_or_default();
+            manifest::added_lines(&diff)
+                .into_iter()
+                .filter_map(|(line, added)| manifest.dependency_at(line, added))
+                .collect::<Vec<_>>()
+        })
         .collect()
 }
 
@@ -610,25 +626,6 @@ pub(super) fn change(worktree: &Path) -> (Vec<(String, Option<u32>)>, Vec<String
         })
         .collect();
     (files, added_dependencies(worktree, &range))
-}
-
-/// `name version` from a line a manifest adds (`"name": "^1.2"`, `name = "1.2"`,
-/// `name = { version = "1.2" … }`); `None` for any other line.
-fn dependency(line: &str) -> Option<String> {
-    let (name, rest) = line.split_once([':', '='])?;
-    let name = name.trim().trim_matches('"');
-    if name.is_empty() || name.contains(' ') || name == "version" || name == "name" {
-        return None;
-    }
-    let rest = rest.trim().trim_end_matches(',');
-    let version = match rest.strip_prefix('{') {
-        Some(table) => table.split_once("version")?.1.split('"').nth(1)?,
-        None => rest.strip_prefix('"')?.split('"').next()?,
-    };
-    let version = version.trim_start_matches(['^', '~', '=']);
-    version
-        .starts_with(|c: char| c.is_ascii_digit())
-        .then(|| format!("{name} {version}"))
 }
 
 pub(super) const HOLD_VALIDATE: &str = "waits for your validation (pilot « Je valide »)";
@@ -1796,7 +1793,11 @@ mod tests {
         run(&["add", "."]);
         run(&["commit", "-qm", "code"]);
         assert_eq!(merge_hold(dir.path(), &mechanics, true, false, &[]), None);
-        std::fs::write(dir.path().join("Cargo.lock"), "version = 4\n").unwrap();
+        std::fs::write(
+            dir.path().join("Cargo.lock"),
+            "version = 4\n\n[[package]]\nname = \"x\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n",
+        )
+        .unwrap();
         run(&["add", "."]);
         run(&["commit", "-qm", "dependency"]);
         for fast in [true, false] {
@@ -1826,7 +1827,7 @@ mod tests {
             std::fs::write(
                 dir.path().join("Cargo.lock"),
                 format!(
-                    "version = 4\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.2\"\n# {name}\n"
+                    "version = 4\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.2\"\n# {name}\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
                 ),
             )
             .unwrap();
@@ -1838,5 +1839,56 @@ mod tests {
         };
         assert_eq!(depend("serde"), None, "pinned already");
         assert_eq!(depend("tokio"), Some("adds a dependency"));
+    }
+
+    #[test]
+    fn a_new_project_without_external_package_merges_by_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let run = |args: &[&str]| {
+            let status = Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .current_dir(dir.path())
+                .output()
+                .unwrap()
+                .status;
+            assert!(status.success(), "git {args:?}");
+        };
+        run(&["init", "-q"]);
+        run(&["remote", "add", "origin", "."]);
+        std::fs::write(dir.path().join(".gitignore"), "target\n").unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-qm", "base"]);
+        run(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        let mechanics = tmrw_core::Mechanics::default();
+        std::fs::write(
+            dir.path().join("Cargo.toml"),
+            "[package]\nname = \"mdtoc\"\nversion = \"0.1.0\"\nedition = \"2021\"\nrust-version = \"1.80\"\n\n[dependencies]\n",
+        )
+        .unwrap();
+        let lock = "version = 4\n\n[[package]]\nname = \"mdtoc\"\nversion = \"0.1.0\"\n";
+        std::fs::write(dir.path().join("Cargo.lock"), lock).unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-qm", "project"]);
+        assert_eq!(merge_hold(dir.path(), &mechanics, true, false, &[]), None);
+        assert!(change(dir.path()).1.is_empty());
+
+        std::fs::write(
+            dir.path().join("Cargo.toml"),
+            "[package]\nname = \"mdtoc\"\nversion = \"0.1.0\"\nedition = \"2021\"\nrust-version = \"1.80\"\n\n[dependencies]\ntokio = \"1\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("Cargo.lock"),
+            format!("{lock}\n[[package]]\nname = \"tokio\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"),
+        )
+        .unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-qm", "tokio"]);
+        assert_eq!(
+            merge_hold(dir.path(), &mechanics, true, false, &[]),
+            Some("adds a dependency")
+        );
+        assert_eq!(change(dir.path()).1, ["tokio 1"]);
     }
 }
