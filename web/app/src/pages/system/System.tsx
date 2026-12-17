@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
 import { act } from "../../activity/store";
-import { ask, isEmpty, refusalQuiet, sandboxSeen, send, state } from "../../data";
+import { ask, refusalQuiet, sandboxSeen, send, simulated, state } from "../../data";
 import { ago, clock, nowSecs, projectName, shortDate } from "../../format";
 import type { Access } from "../../gen/Access";
 import type { AuditEvent } from "../../gen/AuditEvent";
@@ -412,7 +412,8 @@ export function SystemSection(props: { children?: JSX.Element }) {
   createEffect(on(sandboxSeen, () => void refetch(), { defer: true }));
   const [adding, setAdding] = createSignal(false);
   const [skip, setSkip] = createSignal(false);
-  const empty = () => isEmpty() && !skip() && !report.loading;
+  const alone = () => simulated() === "empty" || (!!report() && report()!.devices.length <= 1);
+  const empty = () => alone() && !skip() && !report.loading;
   const [pair, setPair] = createSignal<Pairing | null>(null);
   const [access, { refetch: refetchAccess }] = createResource(() => getJson<Access>("/api/access"));
   const [ttl, setTtl] = createSignal(299);
