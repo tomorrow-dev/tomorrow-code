@@ -762,7 +762,10 @@ async function decisions(page: Page, world: World): Promise<string[]> {
       (await page.eval<number>(`document.querySelectorAll('.act-line[data-state="notice"]').length`)) > 0,
   );
   const lines = await page.eval<number>(`document.querySelectorAll('.act-line[data-state="notice"]').length`);
-  check(lines === 1, `${lines} lignes de notice dans la cloche, attendu 1`);
+  const texts = await page.eval<string>(
+    `[...document.querySelectorAll('.act-line[data-state="notice"]')].map((e) => e.innerText.trim()).join(' | ')`,
+  );
+  check(lines === 1, `${lines} lignes de notice dans la cloche, attendu 1 : ${texts}`);
   await page.send("Input.dispatchKeyEvent", {
     type: "keyDown",
     key: "Escape",

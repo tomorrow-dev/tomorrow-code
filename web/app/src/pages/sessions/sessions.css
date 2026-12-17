@@ -14,11 +14,11 @@
   flex: 1;
 }
 .pg-sessions .ses-filter {
-  flex: none;
+  flex: 0 1 320px;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  width: 320px;
+  min-width: 160px;
   height: 28px;
   padding: 0 var(--sp-2);
   border: 1px solid var(--border);

@@ -3132,8 +3132,8 @@ main.page[aria-busy="true"]:empty::before {
 }
 .bell-n {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: 3px;
+  right: 3px;
   width: 10px;
   height: 10px;
   border: 2px solid var(--bg);
