@@ -2,20 +2,40 @@
 // construit avec le front (`--features web`) et un modèle scripté derrière un endpoint Chat Completions local (rien ne
 // sort de la machine), comme `crates/tmrw/tests/pilot_world`. Les réponses du modèle arrivent en morceaux espacés :
 // le flux se voit dans la page.
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFile, execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
 import { freePort, sleep } from "./cdp.ts";
 
 /** The models of the endpoint: the session starts on the first, the page switches to the second. */
-export const MODELS = ["mock/alpha", "mock/beta"] as const;
+export const MODELS = ["mock/gpt-5.2", "mock/gpt-5.6-sol"] as const;
 
-/** A request the model received: the model asked and the last thing the person said. */
+/** What a million tokens cost, in dollars, for each model of the endpoint (`gpt_prices` of tmrw-provider). */
+export const PRICES: Record<string, { input: number; output: number }> = {
+  "gpt-5.2": { input: 1.75, output: 14 },
+  "gpt-5.6-sol": { input: 4, output: 20 },
+};
+
+/** The tokens the model reports for the context of every request. */
+const PROMPT_TOKENS = 100;
+
+/** A request the model received: the model asked, the last thing the person said and the tokens it reported. */
 export interface Asked {
   model: string;
   prompt: string;
+  /** The tokens of the answer, as reported (`cout:N` of the prompt, else 20). */
+  completion: number;
 }
+
+/** What a request cost, in dollars, at the price of its model (nothing for a model without a price). */
+export function costOf(asked: Asked): number {
+  const price = PRICES[asked.model];
+  return price ? (PROMPT_TOKENS * price.input + asked.completion * price.output) / 1e6 : 0;
+}
+
+/** The token count `cout:N` of a prompt asks the model to report for its answer. */
+const completionOf = (prompt: string) => Number(/cout:(\d+)/.exec(prompt)?.[1] ?? 20);
 
 /** What the model answers to `prompt`: `lignes:N` asks N lines, `lent:MS` a piece every MS ms. */
 function script(prompt: string): { pieces: string[]; every: number } {
@@ -46,8 +66,63 @@ async function body(req: IncomingMessage): Promise<Record<string, any>> {
   }
 }
 
+/** The quota windows the Anthropic route reports, as fractions of 1. */
+export const QUOTA = { fiveHour: 0.3, sevenDay: 0.42 };
+
+/** A reply of the Anthropic Messages API, in one piece, with the quota headers of a subscription. */
+function anthropic(res: ServerResponse): void {
+  const reset = (seconds: number) => String(Math.floor(Date.now() / 1000) + seconds);
+  res.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache",
+    "anthropic-ratelimit-unified-status": "allowed",
+    "anthropic-ratelimit-unified-5h-status": "allowed",
+    "anthropic-ratelimit-unified-5h-utilization": String(QUOTA.fiveHour),
+    "anthropic-ratelimit-unified-5h-reset": reset(3 * 3600),
+    "anthropic-ratelimit-unified-7d-status": "allowed",
+    "anthropic-ratelimit-unified-7d-utilization": String(QUOTA.sevenDay),
+    "anthropic-ratelimit-unified-7d-reset": reset(3 * 86400),
+  });
+  const events: [string, object][] = [
+    [
+      "message_start",
+      {
+        type: "message_start",
+        message: {
+          id: "msg_1",
+          type: "message",
+          role: "assistant",
+          model: "claude-sonnet-4-5",
+          content: [],
+          stop_reason: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      },
+    ],
+    [
+      "content_block_start",
+      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    ],
+    [
+      "content_block_delta",
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Fin m9." } },
+    ],
+    ["content_block_stop", { type: "content_block_stop", index: 0 }],
+    [
+      "message_delta",
+      {
+        type: "message_delta",
+        delta: { stop_reason: "end_turn", stop_sequence: null },
+        usage: { output_tokens: 3 },
+      },
+    ],
+    ["message_stop", { type: "message_stop" }],
+  ];
+  res.end(events.map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join(""));
+}
+
 /** The model: streams its answer piece by piece, logs every request. */
-async function startModel(asked: Asked[]): Promise<{ server: Server; url: string }> {
+async function startModel(asked: Asked[]): Promise<{ server: Server; url: string; origin: string }> {
   const server = createServer(async (req, res) => {
     if (req.method !== "POST") {
       res.writeHead(200, { "content-type": "application/json" });
@@ -60,11 +135,32 @@ async function startModel(asked: Asked[]): Promise<{ server: Server; url: string
       return;
     }
     const request = await body(req);
+    if (req.url?.startsWith("/v1/messages")) return anthropic(res);
     const messages: { role: string; content: unknown }[] = request.messages ?? [];
     const user = messages.filter((m) => m.role === "user").at(-1);
-    const prompt = textOf(user?.content);
-    asked.push({ model: String(request.model ?? ""), prompt });
+    // What the person wrote: the reminders the harness adds around it say `agent` and mention tools too.
+    const prompt = textOf(user?.content)
+      .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "")
+      .trim();
+    asked.push({ model: String(request.model ?? ""), prompt, completion: completionOf(prompt) });
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    const finish = () => {
+      const completion = completionOf(prompt);
+      res.write(
+        `data: ${JSON.stringify({
+          id: "mock",
+          object: "chat.completion.chunk",
+          model: request.model,
+          choices: [],
+          usage: {
+            prompt_tokens: PROMPT_TOKENS,
+            completion_tokens: completion,
+            total_tokens: PROMPT_TOKENS + completion,
+          },
+        })}\n\n`,
+      );
+      res.end("data: [DONE]\n\n");
+    };
     const send = (delta: object, finish: string | null = null) =>
       res.write(
         `data: ${JSON.stringify({
@@ -74,6 +170,29 @@ async function startModel(asked: Asked[]): Promise<{ server: Server; url: string
           choices: [{ index: 0, delta, finish_reason: finish }],
         })}\n\n`,
       );
+    // `agent`: the first request calls the `Task` tool for a subagent (prompt `m8`), the one after its result ends the turn.
+    if (/\bagent\b/.test(prompt) && !messages.some((m) => m.role === "tool")) {
+      send({
+        role: "assistant",
+        tool_calls: [
+          {
+            index: 0,
+            id: "call_0",
+            type: "function",
+            function: {
+              name: "Task",
+              arguments: JSON.stringify({
+                description: "Sous-agent",
+                prompt: "m8 cout:30000",
+                subagent_type: "general-purpose",
+              }),
+            },
+          },
+        ],
+      });
+      send({}, "tool_calls");
+      return finish();
+    }
     // A side request (a title, a summary) is answered at once, in one piece.
     const side = (request.tools ?? []).length === 0 && !/\bm\d+\b/.test(prompt);
     const { pieces, every } = side ? { pieces: ["Banc"], every: 0 } : script(prompt);
@@ -83,20 +202,11 @@ async function startModel(asked: Asked[]): Promise<{ server: Server; url: string
       if (every) await sleep(every);
     }
     send({}, "stop");
-    res.write(
-      `data: ${JSON.stringify({
-        id: "mock",
-        object: "chat.completion.chunk",
-        model: request.model,
-        choices: [],
-        usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
-      })}\n\n`,
-    );
-    res.end("data: [DONE]\n\n");
+    finish();
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
-  return { server, url: `http://127.0.0.1:${port}/v1` };
+  return { server, url: `http://127.0.0.1:${port}/v1`, origin: `http://127.0.0.1:${port}` };
 }
 
 /** The throwaway machine: its folders, the model, the daemon. `close` stops everything and removes it. */
@@ -115,6 +225,8 @@ export interface World {
   /** Replaces the text of the backlog file of item `id`, as a hand edit would. */
   editBacklogFile(id: string, edit: (text: string) => string): void;
   asked: Asked[];
+  /** Runs `tmrw` with the machine's HOME in its project and returns what it prints. Asynchronous: the model answers from this process. */
+  tmrwAsync(...args: string[]): Promise<string>;
   /** The end of the daemon's log, for a failure. */
   log(): string;
   close(): Promise<void>;
@@ -145,6 +257,8 @@ export async function startWorld(binary: string): Promise<World> {
     XDG_CACHE_HOME: path("home/cache"),
     XDG_RUNTIME_DIR: path("run"),
     TMPDIR: path("tmp"),
+    // The subscription account answers on the same local server: nothing reaches Anthropic.
+    ANTHROPIC_BASE_URL: "",
   };
   const project = path("proj");
   const git = (...args: string[]) => execFileSync("git", args, { cwd: project, env, stdio: "ignore" });
@@ -155,6 +269,7 @@ export async function startWorld(binary: string): Promise<World> {
 
   const asked: Asked[] = [];
   const model = await startModel(asked);
+  env.ANTHROPIC_BASE_URL = model.origin;
   const port = await freePort();
   writeFileSync(
     path("home/config/tmrw/tmrw.jsonc"),
@@ -166,7 +281,7 @@ export async function startWorld(binary: string): Promise<World> {
         executorModel: MODELS[0],
         strongModel: MODELS[0],
         endpoints: {
-          mock: { base_url: model.url, local: true, models: MODELS.map((m) => m.split("/")[1]) },
+          mock: { base_url: model.url, models: MODELS.map((m) => m.split("/")[1]) },
         },
         web: { port },
       },
@@ -194,6 +309,32 @@ export async function startWorld(binary: string): Promise<World> {
     const file = join(project, ".tmrw/backlog", name);
     writeFileSync(file, edit(readFileSync(file, "utf8")));
   };
+  const runAsync = (...args: string[]) =>
+    new Promise<string>((done, fail) =>
+      execFile(
+        binary,
+        args,
+        { cwd: project, env, encoding: "utf8", timeout: 180_000 },
+        (error, stdout, stderr) =>
+          error ? fail(new Error(`tmrw ${args.join(" ")} : ${error.message}\n${stderr}`)) : done(stdout),
+      ),
+    );
+  // A Max subscription, imported as Claude Code keeps it: the throwaway HOME's, never the person's.
+  mkdirSync(path("home/.claude"), { recursive: true });
+  writeFileSync(
+    path("home/.claude/.credentials.json"),
+    JSON.stringify({
+      claudeAiOauth: {
+        accessToken: "sk-ant-oat-e2e-access",
+        refreshToken: "sk-ant-ort-e2e-refresh",
+        expiresAt: 4_102_444_800_000,
+        subscriptionType: "max",
+        rateLimitTier: "default_claude_max_5x",
+      },
+      mcpOAuth: {},
+    }),
+  );
+  tmrw("--no-daemon", "auth", "import", "--source", "claude-code");
   const out = openSync(path("daemon.out"), "a");
   // Own process group, killed whole if `daemon stop` fails; its sessions stop with `daemon stop`.
   const daemon: ChildProcess = spawn(binary, ["daemon", "run"], {
@@ -259,7 +400,19 @@ export async function startWorld(binary: string): Promise<World> {
     tmrw("project", "add");
     const code = /Code: (\S+)/.exec(tmrw("web", "pair"))?.[1];
     if (!code) throw new Error("`tmrw web pair` ne donne pas de code");
-    return { origin, code, project, tmrw, git: gitOut, backlogFile, editBacklogFile, asked, log, close };
+    return {
+      origin,
+      code,
+      project,
+      tmrw,
+      git: gitOut,
+      backlogFile,
+      editBacklogFile,
+      tmrwAsync: runAsync,
+      asked,
+      log,
+      close,
+    };
   } catch (e) {
     await close();
     throw e;

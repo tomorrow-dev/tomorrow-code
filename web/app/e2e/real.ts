@@ -10,13 +10,16 @@
 //    déplacement et rangs des fichiers, `backlog check` muet, aucun commit, `ready` sans cadrage refusé.
 // 3. Chaque page, une fois par largeur : console (garde de `bench`), débordement, bandeau « Hors ligne » et délai du
 //    premier rendu (le contenu de `main` ou du fil de session est là en moins de `FIRST_RENDER_MS`).
+// 3. Capacité (parcours 24) : quotas de l'abonnement lus des en-têtes Anthropic, dépense de la semaine, dépense d'un
+//    ticket avec ses sous-agents, l'endpoint jamais imputé au compte de l'abonnement.
 // Usage : node e2e/real.ts [--tmrw target/debug/tmrw (défaut : $TMRW_BIN)] [--chrome google-chrome]
 // KEEP=1 garde la machine jetable, VERBOSE=1 date chaque étape.
 import { connect, createServer, type Socket } from "node:net";
 import { parseArgs } from "node:util";
+import type { CapacityReport } from "../src/gen/CapacityReport.ts";
 import { bench, type Page, sleep } from "./cdp.ts";
 import { overflowing, WIDTHS } from "./probes.ts";
-import { defaultBinary, MODELS, startWorld, type World } from "./world.ts";
+import { type Asked, costOf, defaultBinary, MODELS, QUOTA, startWorld, type World } from "./world.ts";
 
 /** What a page may take to show its content, in ms: the stall of the audit was 30 s, a loaded machine adds a few seconds. */
 const FIRST_RENDER_MS = 5000;
@@ -135,7 +138,9 @@ async function session(
   const check = (ok: boolean, what: string) => {
     if (!ok) problems.push(`session : ${what}`);
   };
-  const other = MODELS[1].split("/")[1] ?? "";
+  // The pill and the list show a model prettified (`gpt-5.6-sol` as « gpt 5.6 Sol »).
+  const named = (model: string) => (model.split("/")[1] ?? "").replace(/[.-]/g, "[-. ]");
+  const other = named(MODELS[1]);
 
   step("ouverture d'une session depuis /new");
   await page.open("/new");
@@ -154,10 +159,7 @@ async function session(
   );
   await done(page, "m1");
   const shown = await pill(page);
-  check(
-    new RegExp(MODELS[0].split("/")[1] ?? "", "i").test(shown),
-    `modèle affiché « ${shown} », attendu ${MODELS[0]}`,
-  );
+  check(new RegExp(named(MODELS[0]), "i").test(shown), `modèle affiché « ${shown} », attendu ${MODELS[0]}`);
   await idle(page);
   // The page is never reloaded below: a mark set here must still be there after the cut.
   await page.eval("window.__kept = true");
@@ -208,7 +210,7 @@ async function session(
   await until("début de la réponse m4", async () => (await answer(page, "m4")).includes("Ligne 2 "));
   // What the cut does to the browser's requests: expected while the network is down and the page comes back.
   const lost =
-    /requête perdue: net::ERR_(EMPTY_RESPONSE|SOCKET_NOT_CONNECTED|CONNECTION_(RESET|REFUSED|CLOSED)|INCOMPLETE_CHUNKED_ENCODING)/;
+    /requête perdue: net::ERR_(FAILED|EMPTY_RESPONSE|SOCKET_NOT_CONNECTED|CONNECTION_(RESET|REFUSED|CLOSED)|INCOMPLETE_CHUNKED_ENCODING)/;
   allow.push(lost);
   await cut(CUT_MS);
   try {
@@ -389,6 +391,119 @@ async function backlog(page: Page, world: World): Promise<string[]> {
   return problems;
 }
 
+/** Parcours 24: the quotas of the subscription, what the week cost, what a ticket and its subagents cost. */
+async function capacity(page: Page, world: World): Promise<string[]> {
+  const problems: string[] = [];
+  const check = (ok: boolean, what: string) => {
+    if (!ok) problems.push(`capacité : ${what}`);
+  };
+  const json = <T>(path: string) => page.eval<T>(`fetch(${JSON.stringify(path)}).then((r) => r.json())`);
+  const text = () => page.eval<string>("document.body.innerText");
+  const cents = (usd: number) => Math.round(usd * 100);
+  const spent = (asked: Asked[]) => asked.reduce((sum, a) => sum + costOf(a), 0);
+  const report = () => json<CapacityReport>("/api/capacity");
+  /** Waits for `want` to hold, a problem otherwise: the journal and the page follow the session with a delay. */
+  const eventually = async (what: string, want: () => Promise<boolean>) => {
+    try {
+      await until(what, want, 15_000);
+    } catch (e) {
+      problems.push(`capacité : ${(e as Error).message}`);
+    }
+  };
+  /** Opens the page with its « Détail » folded out, where the cards of the accounts and the top are. */
+  const open = async (path: string) => {
+    await page.open(path);
+    await page.settle();
+    await page.eval("document.querySelector('details.use-detail')?.setAttribute('open', '')");
+  };
+  const percent = (fraction: number) => `${Math.round(fraction * 100)} %`;
+
+  step("quotas : une requête par le compte abonnement");
+  await world.tmrwAsync("-p", "--model", "claude-sonnet-4-5", "m9");
+  await open("/capacity");
+  const left = percent(1 - QUOTA.sevenDay);
+  await eventually(`${left} de la semaine disponibles`, async () =>
+    new RegExp(`${left}\\s+de ta semaine reste disponible`).test(await text()),
+  );
+  const card = await page.eval<string>(
+    "[...document.querySelectorAll('.card.acc')].map((c) => c.innerText).join('\\n---\\n')",
+  );
+  check(
+    new RegExp(`Fenêtre 5 h\\s+${percent(QUOTA.fiveHour)}`).test(card),
+    `fenêtre 5 h à ${percent(QUOTA.fiveHour)} absente de la carte du compte « ${card.replace(/\s+/g, " ")} »`,
+  );
+  check(
+    new RegExp(`Fenêtre 7 j\\s+${percent(QUOTA.sevenDay)}`).test(card),
+    `fenêtre 7 j à ${percent(QUOTA.sevenDay)} absente de la carte du compte`,
+  );
+  check(/par défaut/i.test(card), "l'étiquette « Par défaut » manque sur la carte du compte");
+
+  step("dépense d'un endpoint");
+  const subscription = async () => {
+    const snapshot = await json<{ accounts: { id: string; usage: { kind: string } }[] }>("/api/snapshot");
+    const account = snapshot.accounts.find((a) => a.usage.kind === "subscription");
+    const rep = await report();
+    return JSON.stringify([account, rep.accounts.find((a) => a.account === account?.id)]);
+  };
+  const before = await subscription();
+  await world.tmrwAsync("-p", "m6 cout:50000");
+  const week = cents(spent(world.asked));
+  await eventually(
+    `dépense de la semaine ${week} c`,
+    async () => Math.abs((await report()).week_cents - week) <= 1,
+  );
+  const rep = await report();
+  check(Math.abs(rep.week_cents - week) <= 1, `dépense de la semaine ${rep.week_cents} c, attendu ${week} c`);
+  check(before === (await subscription()), "la dépense d'un endpoint a bougé la carte du compte abonnement");
+  const m6 = cents(spent(world.asked.filter((a) => a.prompt.includes("m6"))));
+  const top6 = rep.top.find((s) => s.title.includes("m6"));
+  check(
+    top6?.share.kind === "dollars" && Math.abs(top6.share.cents - m6) <= 1,
+    `top : m6 à ${JSON.stringify(top6?.share)}, attendu ${m6} c`,
+  );
+
+  step("ticket avec sous-agents");
+  await world.tmrwAsync("backlog", "add", "--no-daemon", "m7 agent cout:40000");
+  const item = (
+    await json<{ items: { id: string; project: string; title: string }[] }>("/api/backlog")
+  ).items.find((i) => i.title === "m7 agent cout:40000");
+  const first = world.asked.length;
+  // The pilot links its sessions to an item of the tracked backlog this way (`tracked:<project>#item:<id>`).
+  await world.tmrwAsync("-p", "--ticket", `tracked:${item?.project}#item:${item?.id}`, "m7 agent cout:40000");
+  const run = world.asked.slice(first);
+  const parent = spent(run.filter((a) => !a.prompt.startsWith("m8")));
+  const total = spent(run);
+  check(
+    run.some((a) => a.prompt.startsWith("m8")),
+    "le sous-agent n'a pas appelé le modèle (m8)",
+  );
+  await open("/work");
+  const shown = () =>
+    page.eval<number>(
+      "Number(/\\$(\\d+\\.\\d\\d)/.exec([...document.querySelectorAll('.wk-cost')].map((c) => c.innerText).join(' '))?.[1] ?? -1)",
+    );
+  await eventually(
+    `$${total.toFixed(2)} sur l'élément`,
+    async () => Math.abs((await shown()) - total) <= 0.01,
+  );
+  const cost = await shown();
+  check(Math.abs(cost - total) <= 0.01, `l'élément montre $${cost}, attendu $${total.toFixed(2)}`);
+  check(
+    cost > parent + 0.01,
+    `l'élément ($${cost}) ne compte pas son sous-agent (parent seul : $${parent.toFixed(2)})`,
+  );
+
+  step("top de la capacité : la session du ticket, sous-agents compris");
+  await open("/capacity");
+  const top7 = (await report()).top.find((s) => s.title.includes("m7"));
+  check(
+    top7?.share.kind === "dollars" && Math.abs(top7.share.cents - cents(total)) <= 1,
+    `top : m7 à ${JSON.stringify(top7?.share)}, attendu ${cents(total)} c`,
+  );
+  check((await text()).includes("m7 agent cout:40000"), "la session du ticket manque au top de la page");
+  return problems;
+}
+
 /** Every page, once per width: first render, overflow, offline banner, development text. */
 async function pages(page: Page): Promise<string[]> {
   const problems: string[] = [];
@@ -500,6 +615,12 @@ try {
       }
       problems.push(...(await backlog(page, world)));
       step(`parcours backlog : ${problems.length ? problems.join(" | ") : "ok"}`);
+      try {
+        problems.push(...(await capacity(page, world)));
+        step(`parcours de capacité : ${problems.length ? problems.join(" | ") : "ok"}`);
+      } catch (e) {
+        throw new Error(`${(e as Error).message}\npage : ${await page.eval<string>("location.href")}`);
+      }
       step("pages");
       problems.push(...(await pages(page)));
       // Said before the console guard of `bench`, which may end the process.
@@ -517,6 +638,6 @@ if (failure) throw failure;
 console.log(
   problems.length
     ? `${problems.length} problème(s)`
-    : "ok (session, backlog, console, débordement, hors ligne, premier rendu)",
+    : "ok (session, backlog, capacité, console, débordement, hors ligne, premier rendu)",
 );
 process.exit(problems.length ? 1 : 0);
