@@ -411,7 +411,11 @@ impl World {
             statuses.join(" "),
             self.pilot(),
             self.git(&["log", "--oneline", "main"]).unwrap_or_default(),
-            self.model.requests().iter().map(classify).collect::<Vec<_>>(),
+            self.model
+                .requests()
+                .iter()
+                .map(classify)
+                .collect::<Vec<_>>(),
             tail.into_iter().rev().collect::<Vec<_>>().join("\n"),
         )
     }

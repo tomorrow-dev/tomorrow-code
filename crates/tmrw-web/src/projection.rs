@@ -247,6 +247,18 @@ impl SessionProjection {
         messages: &[tmrw_provider::Message],
         ended: bool,
     ) -> Self {
+        Self::replay_noticing(identity, messages, ended, &[])
+    }
+
+    /// `replay`, with an advice under the turn of the message that ends the run it follows:
+    /// each `(count, cause)` of `stops` says that the run whose messages end at the `count`th
+    /// stopped without a result for `cause`; the page tells it, the session does not fail.
+    pub fn replay_noticing(
+        identity: SessionIdentity,
+        messages: &[tmrw_provider::Message],
+        ended: bool,
+        stops: &[(usize, String)],
+    ) -> Self {
         let at = identity.started_at.max(0) as u64;
         let session_id = identity.id.clone();
         let mut page = Self::new(identity);
@@ -260,7 +272,8 @@ impl SessionProjection {
             at,
         };
         let mut open = false;
-        for message in messages {
+        for (seen, message) in messages.iter().enumerate() {
+            page.stops_at(seen, stops);
             if message.role == tmrw_provider::Role::Assistant {
                 if !open {
                     page.apply(&start, at);
@@ -334,10 +347,21 @@ impl SessionProjection {
                 }
             }
         }
+        page.stops_at(messages.len(), stops);
         if open && ended {
             page.apply(&end, at);
         }
         page
+    }
+
+    /// The advices of `stops` for the runs that ended after `seen` messages.
+    fn stops_at(&mut self, seen: usize, stops: &[(usize, String)]) {
+        for (_, cause) in stops.iter().filter(|(count, _)| *count == seen) {
+            let text: String = Phrase::new("daemon.agent_stopped")
+                .with(cause.as_str())
+                .into();
+            self.notice("warn", text, &mut Vec::new());
+        }
     }
 
     /// The branch the session starts on, until a checkout tells another.

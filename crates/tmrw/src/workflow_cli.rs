@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use tmrw_core::{AgentLauncher, CallLog, CallStatus, LaunchFailure, RecordedCall, WorkflowRunner};
 use tmrw_repl::StopSignal;
 use tmrw_store::Journal;
+use tmrw_tools::SubagentEnd;
 use tokio::io::AsyncWriteExt as _;
 use tokio::sync::Semaphore;
 
@@ -331,6 +332,7 @@ impl Children {
         for dir in &self.add_dir {
             argv.insert(1, format!("--add-dir={}", dir.display()));
         }
+        let mut session = None;
         if let Some(parent) = &self.parent {
             let child = crate::session::uuid();
             let cwd = self.cwd.display().to_string();
@@ -347,7 +349,8 @@ impl Children {
                 })
                 .is_ok()
             {
-                argv.extend(["--session-id".to_owned(), child]);
+                argv.extend(["--session-id".to_owned(), child.clone()]);
+                session = Some(child);
             }
         }
         let _place = self
@@ -383,15 +386,40 @@ impl Children {
         };
         let ((), output) = tokio::join!(feed, child.wait_with_output());
         let output = output.map_err(|error| failed(error.to_string()))?;
-        agent_result(&output.stdout).map_err(|failure| match is_no_result(&failure) {
-            true => failed(no_result(
-                &failure.message,
-                output.status,
-                &output.stdout,
-                &output.stderr,
-            )),
-            false => failure,
-        })
+        let outcome =
+            agent_result(&output.stdout).map_err(|failure| match is_no_result(&failure) {
+                true => failed(no_result(
+                    &failure.message,
+                    output.status,
+                    &output.stdout,
+                    &output.stderr,
+                )),
+                false => failure,
+            });
+        self.end(session.as_deref(), &outcome);
+        outcome
+    }
+
+    /// The end of the run of `child`, written by the type that launched it: its journal says
+    /// why a run that gave no result stopped; with no session of its own, stderr does.
+    fn end(&self, child: Option<&str>, outcome: &Result<Value, LaunchFailure>) {
+        let end = match outcome {
+            Ok(_) => SubagentEnd::Completed,
+            Err(failure) => SubagentEnd::Error {
+                message: failure.message.clone(),
+            },
+        };
+        match child {
+            Some(child) => {
+                let _ = Journal::open(&self.journal)
+                    .and_then(|journal| journal.record_subagent_end(child, &end));
+            }
+            None => {
+                if let Some(failure) = outcome.as_ref().err().filter(|f| is_no_result(f)) {
+                    eprintln!("{}", failure.message);
+                }
+            }
+        }
     }
 }
 
@@ -566,6 +594,30 @@ mod tests {
             runs.load(std::sync::atomic::Ordering::SeqCst),
             1,
             "an error said is not retried"
+        );
+    }
+
+    #[test]
+    fn a_run_that_died_keeps_its_cause_in_the_journal_and_the_next_one_its_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let journal = Journal::open(&path).unwrap();
+        journal.open_child_session("c1", "p", "/").unwrap();
+        journal.open_child_session("c2", "p", "/").unwrap();
+        let children = Children::new(dir.path().to_path_buf(), None, path);
+        let dead = Err(LaunchFailure {
+            status: CallStatus::Failed,
+            message: format!("{NO_RESULT} (signal: 9): empty"),
+        });
+        children.end(Some("c1"), &dead);
+        children.end(Some("c2"), &Ok(json!("done")));
+        match journal.subagent_end("c1").unwrap() {
+            Some(SubagentEnd::Error { message }) => assert!(message.contains("signal: 9")),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(
+            journal.subagent_end("c2").unwrap(),
+            Some(SubagentEnd::Completed)
         );
     }
 

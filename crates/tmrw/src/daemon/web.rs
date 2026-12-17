@@ -5610,9 +5610,9 @@ fn page(card: &Card, journal: &Path) -> SessionProjection {
             .map(|(_, _, title)| title)
             .unwrap_or_default();
     }
-    let messages = tmrw_store::Journal::open(journal)
+    let Journaled { messages, stops } = tmrw_store::Journal::open(journal)
         .ok()
-        .map(|journal| journaled(&journal, &card.id))
+        .map(|journal| Journaled::of(&journal, &card.id))
         .unwrap_or_default();
     if messages.is_empty() {
         return SessionProjection::new(identity).on_branch(branch_of(&card.cwd));
@@ -5621,46 +5621,88 @@ fn page(card: &Card, journal: &Path) -> SessionProjection {
     if !called.is_empty() {
         identity.model = called;
     }
-    SessionProjection::replay(identity, &messages, false).on_branch(branch_of(&card.cwd))
+    SessionProjection::replay_noticing(identity, &messages, false, &stops)
+        .on_branch(branch_of(&card.cwd))
 }
 
 /// The messages of the session `id` as its page tells them: a row holds the blocks of a message
 /// under its role; what tmrw adds for the model alone (system messages, `<system-reminder>`
 /// blocks) is no prompt of the person.
 fn journaled(journal: &tmrw_store::Journal, id: &str) -> Vec<tmrw_provider::Message> {
-    let mut rows = journal.messages(id).unwrap_or_default();
-    // A workflow session (the node of an item) says nothing itself: its page tells what the
-    // sessions it started did, one after the other.
-    if rows.is_empty() {
-        for child in journal.children(id).unwrap_or_default() {
-            rows.extend(journal.messages(&child).unwrap_or_default());
+    Journaled::of(journal, id).messages
+}
+
+/// The messages of a session as its page tells them, and where the runs that stopped without a
+/// result ended in them.
+#[derive(Default)]
+struct Journaled {
+    messages: Vec<tmrw_provider::Message>,
+    /// `(count, cause)`: the run whose messages end at the `count`th stopped for `cause`.
+    stops: Vec<(usize, String)>,
+}
+
+impl Journaled {
+    fn of(journal: &tmrw_store::Journal, id: &str) -> Self {
+        let mut journaled = Self::default();
+        let rows = journal.messages(id).unwrap_or_default();
+        // A workflow session (the node of an item) says nothing itself: its page tells what the
+        // sessions it started did, one after the other.
+        if rows.is_empty() {
+            for child in journal.children(id).unwrap_or_default() {
+                journaled.push(journal.messages(&child).unwrap_or_default());
+                if let Ok(Some(tmrw_tools::SubagentEnd::Error { message })) =
+                    journal.subagent_end(&child)
+                    && message.starts_with("the agent gave no result")
+                {
+                    journaled
+                        .stops
+                        .push((journaled.messages.len(), stop_cause(&message)));
+                }
+            }
+        } else {
+            journaled.push(rows);
         }
+        journaled
     }
-    rows.into_iter()
-        .filter(|row| row.role != tmrw_provider::Role::System)
-        .filter_map(|row| {
-            let content: Vec<tmrw_provider::ContentBlock> = serde_json::from_str(&row.json).ok()?;
-            let content: Vec<_> = content
-                .into_iter()
-                .filter_map(|block| match block {
-                    tmrw_provider::ContentBlock::Text { text, citations }
-                        if text.trim_start().starts_with("<system-reminder>") =>
-                    {
-                        let typed = without_reminders(&text);
-                        (!typed.is_empty()).then(|| tmrw_provider::ContentBlock::Text {
-                            text: typed.to_owned(),
-                            citations,
+
+    fn push(&mut self, rows: Vec<tmrw_core::JournaledMessage>) {
+        self.messages.extend(
+            rows.into_iter()
+                .filter(|row| row.role != tmrw_provider::Role::System)
+                .filter_map(|row| {
+                    let content: Vec<tmrw_provider::ContentBlock> =
+                        serde_json::from_str(&row.json).ok()?;
+                    let content: Vec<_> = content
+                        .into_iter()
+                        .filter_map(|block| match block {
+                            tmrw_provider::ContentBlock::Text { text, citations }
+                                if text.trim_start().starts_with("<system-reminder>") =>
+                            {
+                                let typed = without_reminders(&text);
+                                (!typed.is_empty()).then(|| tmrw_provider::ContentBlock::Text {
+                                    text: typed.to_owned(),
+                                    citations,
+                                })
+                            }
+                            other => Some(other),
                         })
-                    }
-                    other => Some(other),
-                })
-                .collect();
-            (!content.is_empty()).then_some(tmrw_provider::Message {
-                role: row.role,
-                content,
-            })
-        })
-        .collect()
+                        .collect();
+                    (!content.is_empty()).then_some(tmrw_provider::Message {
+                        role: row.role,
+                        content,
+                    })
+                }),
+        );
+    }
+}
+
+/// The exit of a run that gave no result, from the sentence that says it
+/// (`the agent gave no result (<exit>): ...`).
+fn stop_cause(message: &str) -> String {
+    message
+        .strip_prefix("the agent gave no result (")
+        .and_then(|rest| rest.split_once("): "))
+        .map_or_else(|| "?".to_owned(), |(exit, _)| exit.to_owned())
 }
 
 /// What the person wrote in `text`: the `<system-reminder>` sections tmrw put before it go (the
@@ -5683,7 +5725,7 @@ fn archived_page(path: &Path, id: &str) -> Option<SessionProjection> {
     if !journal.has_session(id).ok()? {
         return None;
     }
-    let messages = journaled(&journal, id);
+    let Journaled { messages, stops } = Journaled::of(&journal, id);
     let title = opening_titles(path, vec![(id.to_owned(), 0)])
         .pop()
         .map(|(_, _, title)| title)
@@ -5702,7 +5744,9 @@ fn archived_page(path: &Path, id: &str) -> Option<SessionProjection> {
         classifier: None,
         version: super::protocol::VERSION.to_owned(),
     };
-    Some(SessionProjection::replay(identity, &messages, true))
+    Some(SessionProjection::replay_noticing(
+        identity, &messages, true, &stops,
+    ))
 }
 
 /// The model a worker was started on: its `--model`, else the `model` of the settings of its
@@ -6608,6 +6652,53 @@ mod inbox_tests {
             detail.head.state,
             SessionState::Done | SessionState::Failed
         ));
+    }
+
+    #[test]
+    fn the_page_of_a_workflow_tells_why_a_run_stopped_and_stays_unfailed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let journal = tmrw_store::Journal::open(&path).unwrap();
+        journal.open_session("flow", "/work").unwrap();
+        for (child, text) in [("c1", "first try"), ("c2", "second try")] {
+            journal.open_child_session(child, "flow", "/work").unwrap();
+            journal
+                .append(
+                    child,
+                    &tmrw_provider::SharedMessage::new(&tmrw_provider::Message {
+                        role: tmrw_provider::Role::User,
+                        content: vec![tmrw_provider::ContentBlock::text(text)],
+                    }),
+                )
+                .unwrap();
+        }
+        journal
+            .record_subagent_end(
+                "c1",
+                &tmrw_tools::SubagentEnd::Error {
+                    message: "the agent gave no result (signal: 9 (SIGKILL)): empty".into(),
+                },
+            )
+            .unwrap();
+        journal
+            .record_subagent_end("c2", &tmrw_tools::SubagentEnd::Completed)
+            .unwrap();
+        let page = archived_page(&path, "flow").unwrap().detail();
+        assert_ne!(page.head.state, SessionState::Failed);
+        let notices: Vec<_> = page
+            .turns
+            .iter()
+            .enumerate()
+            .flat_map(|(at, turn)| {
+                turn.blocks.iter().filter_map(move |block| match block {
+                    tmrw_web_types::Block::Notice { text, .. } => Some((at, text.clone())),
+                    _ => None,
+                })
+            })
+            .collect();
+        assert_eq!(notices.len(), 1, "{notices:?}");
+        assert_eq!(notices[0].0, 0, "under the turn of the run that stopped");
+        assert!(notices[0].1.contains("signal: 9 (SIGKILL)"), "{notices:?}");
     }
 
     fn settled_question(undo: Option<&str>) -> tmrw_core::InboxEntry {

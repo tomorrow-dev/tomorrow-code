@@ -17,7 +17,10 @@ pub struct Seen {
 
 impl Seen {
     pub fn messages(&self) -> Vec<Value> {
-        self.body["messages"].as_array().cloned().unwrap_or_default()
+        self.body["messages"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// The names of the tools offered to the model.
