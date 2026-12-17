@@ -506,6 +506,7 @@ mod tests {
             source: tmrw_provider::Source::ClaudeCode,
             path: PathBuf::from("/nonexistent/.credentials.json"),
             quota: None,
+            revoked: None,
         };
         assert!(Transfer::delegates(&account));
         for provider in [tmrw_provider::OPENAI, tmrw_provider::GEMINI] {

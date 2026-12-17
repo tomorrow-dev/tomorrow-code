@@ -76,7 +76,7 @@ pub(super) fn rooms(path: &Path, now: u64) -> Vec<Room> {
     registry
         .accounts
         .iter()
-        .filter(|account| account.method == Method::Oauth)
+        .filter(|account| account.method == Method::Oauth && !account.is_revoked())
         .map(|account| {
             let open = |window: Option<&tmrw_provider::Window>| {
                 window
@@ -986,5 +986,46 @@ mod tests {
             account_flag(&args(&["--account", "a", "--account=b"])),
             Some("b".into())
         );
+    }
+
+    #[test]
+    fn a_revoked_account_is_never_offered() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = dir.path().join("accounts.json");
+        let token = dir.path().join("auth.json");
+        std::fs::write(
+            &token,
+            r#"{"anthropic":{"type":"oauth","access":"a","refresh":"r","expires":4102444800000}}"#,
+        )
+        .unwrap();
+        let account = |name: &str, revoked: &str| {
+            format!(
+                r#"{{"provider":"anthropic","name":"{name}","method":"oauth","source":"fork","path":{path:?}{revoked}}}"#,
+                path = token.to_str().unwrap()
+            )
+        };
+        let revoked = account(
+            "sam",
+            r#","revoked":{"at":1,"expires":4102444800000}"#,
+        );
+        let full = account(
+            "perso",
+            r#","quota":{"updated_at":0,"status":"rejected","five_hour":{"utilization":1.0,"reset":9000}}"#,
+        );
+        std::fs::write(
+            &registry,
+            format!(
+                r#"{{"version":1,"default":{{"anthropic":"perso"}},"accounts":[{full},{revoked}]}}"#
+            ),
+        )
+        .unwrap();
+        let rooms = rooms(&registry, 100);
+        assert_eq!(rooms.len(), 1, "the revoked account has no room to offer");
+        let dir = tempfile::tempdir().unwrap();
+        let steward = steward(dir.path());
+        assert!(!matches!(
+            steward.pick(&rooms, 100),
+            PilotAccount::Other(_)
+        ));
     }
 }

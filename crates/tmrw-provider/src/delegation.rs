@@ -317,6 +317,7 @@ mod tests {
             source: Source::Tmrw,
             path,
             quota: None,
+            revoked: None,
         }
     }
 

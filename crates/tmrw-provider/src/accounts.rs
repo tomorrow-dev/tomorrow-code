@@ -75,6 +75,16 @@ pub struct Account {
     pub path: PathBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quota: Option<Quota>,
+    /// Set when Anthropic refused the token below; valid only while the file holds that token.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoked: Option<Revoked>,
+}
+
+/// A refusal of the token of an account (HTTP 401/403): when, and the expiry of the refused token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Revoked {
+    pub at: u64,
+    pub expires: u64,
 }
 
 /// What `auth list` can say about the tokens of an account without showing one.
@@ -85,6 +95,8 @@ pub enum TokenState {
     /// The access token ran out; the next request refreshes it.
     Expired(u64),
     ApiKey,
+    /// Anthropic refused the token of the file, at this Unix time (milliseconds).
+    Revoked(u64),
     /// The file, or the login in it, is gone.
     Missing,
 }
@@ -125,12 +137,31 @@ impl Account {
                     Ok(Some(tokens)) => Some(tokens.expires),
                     _ => self.delegation().map(|delegation| delegation.token.expires),
                 };
+                match (expires, self.revoked) {
+                    (Some(expires), Some(revoked)) if revoked.expires == expires => {
+                        return TokenState::Revoked(revoked.at);
+                    }
+                    _ => {}
+                }
                 match expires {
                     Some(expires) if expires > now_ms() => TokenState::Valid(expires),
                     Some(expires) => TokenState::Expired(expires),
                     None => TokenState::Missing,
                 }
             }
+        }
+    }
+
+    /// The token of the file is the one Anthropic refused.
+    pub fn is_revoked(&self) -> bool {
+        matches!(self.token_state(), TokenState::Revoked(_))
+    }
+
+    /// The expiry of the token in the file, or of the delegated one.
+    pub(crate) fn token_expiry(&self) -> Option<u64> {
+        match self.token_file().read() {
+            Ok(Some(tokens)) => Some(tokens.expires),
+            _ => self.delegation().map(|delegation| delegation.token.expires),
         }
     }
 
@@ -229,7 +260,10 @@ impl Registry {
             .filter(|name| **name != selected.name)
             .filter_map(|name| self.get(provider, name))
             .filter(|account| account.method == Method::Oauth || opted_in);
-        Ok(std::iter::once(selected).chain(next).cloned().collect())
+        let (revoked, live): (Vec<_>, Vec<_>) = std::iter::once(selected)
+            .chain(next)
+            .partition(|account| account.is_revoked());
+        Ok(live.into_iter().chain(revoked).cloned().collect())
     }
 
     /// Adds the account, or replaces the one of that name. The first account of a provider
@@ -418,6 +452,30 @@ impl AccountRegistry {
         })
         .await
     }
+
+    /// Remembers that Anthropic refused the token expiring at `expires`: a login with another
+    /// token cancels it. An account removed in the meantime is ignored.
+    pub async fn record_revoked(
+        &self,
+        provider: &str,
+        name: &str,
+        expires: u64,
+    ) -> Result<(), ProviderError> {
+        self.update(|registry| {
+            if let Some(account) = registry
+                .accounts
+                .iter_mut()
+                .find(|account| account.provider == provider && account.name == name)
+            {
+                account.revoked = Some(Revoked {
+                    at: now_ms(),
+                    expires,
+                });
+            }
+            Ok(())
+        })
+        .await
+    }
 }
 
 /// The accounts a provider tries for one request, the selected one first.
@@ -567,6 +625,7 @@ async fn register(
         source: Source::Tmrw,
         path,
         quota: None,
+        revoked: None,
     };
     registry
         .update(|registry| {
@@ -617,6 +676,7 @@ pub async fn import_account(
         source,
         path: path.into(),
         quota: None,
+        revoked: None,
     };
     let method = match (source, account.auth_store().load()) {
         (Source::Tmrw, Ok(Some(StoredCredential::ApiKey(_)))) => Method::ApiKey,

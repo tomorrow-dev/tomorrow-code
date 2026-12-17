@@ -335,6 +335,32 @@ impl Inner {
                         resets.extend(hit.reset);
                         describe(&hit)
                     }
+                    None if failure.error.kind == ErrorKind::Auth
+                        && account.method == Method::Oauth =>
+                    {
+                        let reason = format!(
+                            "token refused ({}); sign in again with `tmrw login --account {}`",
+                            failure.error.message, account.name
+                        );
+                        if let Some(expires) = account.token_expiry()
+                            && let Err(error) = plan
+                                .registry
+                                .record_revoked(&account.provider, &account.name, expires)
+                                .await
+                        {
+                            tracing::warn!(account = %account.name, "cannot store the refusal: {}", error.message);
+                        }
+                        if chain.len() == 1 {
+                            return Err(in_account(
+                                account,
+                                ProviderError {
+                                    kind: ErrorKind::Auth,
+                                    message: reason,
+                                },
+                            ));
+                        }
+                        reason
+                    }
                     None => return Err(in_account(account, failure.error)),
                 },
                 (Attempt::NoCredential(error), true) => {

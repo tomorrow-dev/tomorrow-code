@@ -648,6 +648,7 @@ fn key_account(dir: &TempDir, name: &str, key: &str) -> Account {
         source: Source::Tmrw,
         path,
         quota: None,
+        revoked: None,
     }
 }
 

@@ -637,6 +637,7 @@ fn has_login(provider: &str, source: Source, path: &Path) -> bool {
         source,
         path: path.into(),
         quota: None,
+        revoked: None,
     };
     probe.token_state() != TokenState::Missing
         || (source == Source::Tmrw
@@ -668,6 +669,11 @@ fn token(account: &Account) -> String {
         TokenState::Expired(_) => {
             "expired; tmrw never renews another tool's login, run `tmrw login`".to_owned()
         }
+        TokenState::Revoked(at) => format!(
+            "revoked {} ago; sign in again: tmrw login --account {}",
+            span(now, at / 1000, ""),
+            account.name
+        ),
         TokenState::ApiKey => "key stored".to_owned(),
         TokenState::Missing => "missing".to_owned(),
     }
@@ -761,4 +767,36 @@ pub fn plan_b_choices(registry: &Path) -> tmrw_core::Choices {
         }
     }
     tmrw_core::Choices { api_key, providers }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tmrw_provider::Revoked;
+
+    #[test]
+    fn a_revoked_account_says_how_to_sign_in_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("auth.json");
+        std::fs::write(
+            &path,
+            r#"{"anthropic":{"type":"oauth","access":"a","refresh":"r","expires":4102444800000}}"#,
+        )
+        .unwrap();
+        let account = Account {
+            provider: "anthropic".into(),
+            name: "sam".into(),
+            method: Method::Oauth,
+            source: Source::Fork,
+            path,
+            quota: None,
+            revoked: Some(Revoked {
+                at: 1_000,
+                expires: 4_102_444_800_000,
+            }),
+        };
+        let text = token(&account);
+        assert!(text.starts_with("revoked"), "{text}");
+        assert!(text.contains("tmrw login --account sam"), "{text}");
+    }
 }

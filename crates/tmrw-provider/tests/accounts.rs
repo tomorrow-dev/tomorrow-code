@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use tmrw_provider::{
     ANTHROPIC, Account, AccountPlan, AccountRegistry, AnthropicProvider, ErrorKind, LoginAttempt,
-    Method, Source, StreamEvent, finish_account_login, import, is_valid_name, login_account,
+    Method, Source, StreamEvent, TokenState, finish_account_login, import, is_valid_name, login_account,
     login_account_api_key, logout,
 };
 
@@ -78,6 +78,7 @@ fn account(source: Source, path: &Path) -> Account {
         source,
         path: path.into(),
         quota: None,
+        revoked: None,
     }
 }
 
@@ -511,6 +512,115 @@ async fn an_exhausted_window_moves_the_request_to_the_next_account_and_stays_the
     assert_eq!(max.status, "allowed");
     assert_eq!(max.five_hour.as_ref().unwrap().utilization, 0.12);
     assert_eq!(max.five_hour.unwrap().reset, Some(4_102_444_800));
+}
+
+fn revoked_401() -> Reply {
+    Reply::api_error(
+        401,
+        "authentication_error",
+        "OAuth access token has been revoked",
+    )
+}
+
+#[tokio::test]
+async fn a_revoked_token_moves_the_request_to_the_next_account_and_is_remembered() {
+    let server = TestServer::start(vec![
+        revoked_401(),
+        Reply::sse(TOOLS_SSE),
+        Reply::sse(TOOLS_SSE),
+        Reply::sse(TOOLS_SSE),
+    ])
+    .await;
+    let dir = TempDir::new();
+    let registry = registry(&dir);
+    let (fork_path, claude_dir) = token_dirs(&dir);
+    let sam = named("sam", claude_store(&claude_dir, "sam-access", "sam-refresh", FAR));
+    let max = named("max", fork_store(&fork_path, "max-access", "max-refresh", FAR));
+    let first = provider(&server, &dir, &registry, &[sam, max]).await;
+
+    let events = collect(&first).await;
+    let again = collect(&first).await;
+
+    assert!(matches!(
+        events.last().unwrap(),
+        Ok(StreamEvent::MessageDone { .. })
+    ));
+    assert!(again.iter().all(Result::is_ok));
+    let switches = common::switches(&events);
+    assert_eq!(switches.len(), 1);
+    assert_eq!(
+        (switches[0].from.as_str(), switches[0].to.as_str()),
+        ("sam", "max")
+    );
+    assert!(
+        switches[0].reason.contains("tmrw login --account sam"),
+        "{}",
+        switches[0].reason
+    );
+    assert!(common::switches(&again).is_empty());
+
+    let known = registry.load().unwrap();
+    let sam = known.get(ANTHROPIC, "sam").unwrap();
+    assert!(sam.revoked.is_some());
+    assert!(matches!(sam.token_state(), TokenState::Revoked(_)));
+
+    // Another process reads the registry: the revoked account is last, without a new notice.
+    registry
+        .update(|known| {
+            known.failover.insert(ANTHROPIC.into(), vec!["max".into()]);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let known = registry.load().unwrap();
+    let chain = known.plan(ANTHROPIC, Some("sam")).unwrap();
+    assert_eq!(chain[0].name, "max");
+    let mut config = config(&server, &dir);
+    config.accounts = AccountPlan::new(chain, registry.clone());
+    let second = AnthropicProvider::with_config(config);
+    let later = collect(&second).await;
+    assert!(later.iter().all(Result::is_ok));
+    assert!(common::switches(&later).is_empty());
+    let tokens: Vec<_> = server
+        .requests()
+        .iter()
+        .map(|r| r.headers["authorization"].clone())
+        .collect();
+    assert_eq!(
+        tokens,
+        [
+            "Bearer sam-access",
+            "Bearer max-access",
+            "Bearer max-access",
+            "Bearer max-access"
+        ]
+    );
+
+    // A new login (another expiry) cancels the refusal.
+    claude_store(&claude_dir, "sam-new", "sam-refresh", FAR - 1);
+    let known = registry.load().unwrap();
+    assert!(matches!(
+        known.get(ANTHROPIC, "sam").unwrap().token_state(),
+        TokenState::Valid(_)
+    ));
+}
+
+#[tokio::test]
+async fn a_revoked_account_alone_fails_with_the_way_to_sign_in_again() {
+    let server = TestServer::start(vec![revoked_401()]).await;
+    let dir = TempDir::new();
+    let registry = registry(&dir);
+    let (_, claude_dir) = token_dirs(&dir);
+    let sam = named("sam", claude_store(&claude_dir, "sam-access", "sam-refresh", FAR));
+    let only = provider(&server, &dir, &registry, &[sam]).await;
+
+    let events = collect(&only).await;
+
+    let error = events.last().unwrap().as_ref().unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Auth);
+    assert!(error.message.starts_with("account 'sam': "), "{}", error.message);
+    assert!(error.message.contains("tmrw login --account sam"));
+    assert!(registry.load().unwrap().get(ANTHROPIC, "sam").unwrap().revoked.is_some());
 }
 
 #[tokio::test]

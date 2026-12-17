@@ -1032,6 +1032,7 @@ fn codex_account(dir: &TempDir, name: &str, refresh: &str) -> Account {
         source: Source::Codex,
         path,
         quota: None,
+        revoked: None,
     }
 }
 
@@ -1093,6 +1094,7 @@ async fn a_delegated_chatgpt_login_sends_the_pushed_token_and_its_account() {
         source: Source::Tmrw,
         path,
         quota: None,
+        revoked: None,
     };
     let (provider, _) = with_accounts(&server, &dir, &[account]).await;
 
