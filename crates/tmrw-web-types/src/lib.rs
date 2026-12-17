@@ -3490,6 +3490,8 @@ pub struct TopSession {
 pub struct CapacityReport {
     pub alert: Option<SwitchAlert>,
     pub week_pct: u32,
+    /// What every account spent over the last 7 days, in cents.
+    pub week_cents: u64,
     pub forecast_pct: u32,
     /// The account that will be full first, and when.
     pub full_account: Option<String>,

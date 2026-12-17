@@ -69,6 +69,9 @@ pub(super) fn report(
     CapacityReport {
         alert: None,
         week_pct: 0,
+        week_cents: journal
+            .cost_since((now - 7 * DAY) * 1000)
+            .map_or(0, |cost| cost.cost_micro_usd / 10_000),
         forecast_pct: 0,
         full_account: None,
         full_at: None,
@@ -151,6 +154,25 @@ mod tests {
         assert!(report.days.iter().all(|day| day.shares == [0]));
         assert_eq!(report.projects[0].pct, 0);
         assert!(report.top.is_empty());
+        assert_eq!(report.week_cents, 0);
+    }
+
+    #[test]
+    fn the_week_counts_what_every_account_spent() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+        journal.open_session("s1", "/p").unwrap();
+        let usage = tmrw_provider::Usage {
+            input_tokens: 1_000_000,
+            ..tmrw_provider::Usage::default()
+        };
+        journal
+            .record_turn_usage("s1", "claude-sonnet-4-5", &usage)
+            .unwrap();
+        let now = jiff::Timestamp::now().as_second();
+        let projects = ["/p".to_owned()];
+        let report = report(&journal, &projects, &projects, now, now - now % DAY);
+        assert!(report.week_cents > 0);
     }
 
     #[test]

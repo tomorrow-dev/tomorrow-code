@@ -364,7 +364,11 @@ function Hero(props: { rep: CapacityReport }) {
         when={props.rep.week_pct > 0}
         fallback={
           <>
-            <h2>{t("cap.unused")}</h2>
+            <h2>
+              {props.rep.week_cents > 0
+                ? t("cap.spent_week", { n: money(props.rep.week_cents) })
+                : t("cap.unused")}
+            </h2>
             <p class="muted">{t("cap.unused_h")}</p>
             <a class="btn primary" href={href("/new")}>
               {t("cap.start")}

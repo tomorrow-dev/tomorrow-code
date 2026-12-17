@@ -3309,6 +3309,10 @@ impl Backend for DaemonBackend {
             .collect();
         let mut report = super::capacity::report(&journal, &projects, &scoped, to, midnight);
         report.week_pct = week_used();
+        report.accounts = tmrw_config::Dirs::from_env()
+            .ok()
+            .map(|dirs| super::accounts::weeks(&dirs.accounts_registry(), Some(&journal), midnight))
+            .unwrap_or_default();
         Some(report)
     }
 

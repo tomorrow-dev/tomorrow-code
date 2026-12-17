@@ -8,40 +8,111 @@ use serde_json::{Value, json};
 
 use tmrw_provider::{AccountRegistry, Method, Registry};
 use tmrw_store::Journal;
-use tmrw_web_types::{Account, Usage};
+use tmrw_web_types::{Account, AccountReport, Usage};
 
 use super::client::Bridge;
 use super::protocol::{REFUSED, RpcError};
 
+/// An account of the registry, and whether it is the default of its provider.
+struct Listed {
+    account: tmrw_provider::Account,
+    default: bool,
+}
+
+impl Listed {
+    /// The accounts of the registry at `path`; none when it cannot be read.
+    fn all(path: &Path) -> Vec<Self> {
+        let Ok(registry) = AccountRegistry::new(path).load() else {
+            return Vec::new();
+        };
+        registry
+            .accounts
+            .iter()
+            .map(|account| Self {
+                default: registry.default.get(&account.provider) == Some(&account.name),
+                account: account.clone(),
+            })
+            .collect()
+    }
+
+    /// What it spent since `since_ms` (micro dollars). A session that names no account has its
+    /// Claude calls, without endpoint, charged to the default Anthropic account;
+    /// `account_cost_since` applies that rule.
+    fn spent_since(&self, journal: Option<&Journal>, since_ms: i64) -> u64 {
+        let unnamed = self.default && self.account.provider == tmrw_provider::ANTHROPIC;
+        journal
+            .and_then(|journal| {
+                journal
+                    .account_cost_since(&self.account.name, unnamed, since_ms)
+                    .ok()
+            })
+            .unwrap_or(0)
+    }
+}
+
 /// The accounts of the registry at `path`, the default of each provider first, an API account with
 /// what it spent this month as `journal` tells; none when it cannot be read.
 pub(super) fn listed(path: &Path, journal: Option<&Journal>) -> Vec<Account> {
-    let Ok(registry) = AccountRegistry::new(path).load() else {
-        return Vec::new();
-    };
     let since = month_start_ms();
-    let mut accounts: Vec<(bool, Account)> = registry
-        .accounts
+    let mut accounts = Listed::all(path);
+    accounts.sort_by_key(|entry| !entry.default);
+    accounts
         .iter()
-        .map(|account| {
-            let default = registry.default.get(&account.provider) == Some(&account.name);
-            // A session that names no account has its Claude calls, without endpoint, charged to the
-            // default Anthropic account; `account_cost_since` applies that rule.
-            let unnamed = default && account.provider == tmrw_provider::ANTHROPIC;
-            let spent = || {
-                journal
-                    .and_then(|journal| {
-                        journal
-                            .account_cost_since(&account.name, unnamed, since)
-                            .ok()
-                    })
-                    .map_or(0, |micro| micro / 10_000)
-            };
-            (default, view(account, spent))
+        .map(|entry| {
+            view(&entry.account, || {
+                entry.spent_since(journal, since) / 10_000
+            })
         })
-        .collect();
-    accounts.sort_by_key(|(default, _)| !default);
-    accounts.into_iter().map(|(_, account)| account).collect()
+        .collect()
+}
+
+/// The last 7 days of each account of the registry at `path`, `midnight` being the start of today
+/// (seconds), for `journal`. `week`, oldest day first, is in cents for an API account; for a
+/// subscription it is the 7-day window in use times 6 ("percent of 6", what the card divides back
+/// by 6), spread over the days in proportion to what the account spent each one.
+pub(super) fn weeks(path: &Path, journal: Option<&Journal>, midnight: i64) -> Vec<AccountReport> {
+    const DAY: i64 = 24 * 3600;
+    Listed::all(path)
+        .iter()
+        .map(|entry| {
+            // What it spent since the start of each of the 7 days; the one after today is 0.
+            let mut since: Vec<u64> = (0..7)
+                .map(|day| entry.spent_since(journal, (midnight - (6 - day) * DAY) * 1000))
+                .collect();
+            since.push(0);
+            let cents: Vec<u64> = since
+                .windows(2)
+                .map(|pair| pair[0].saturating_sub(pair[1]) / 10_000)
+                .collect();
+            let week = match view(&entry.account, || 0).usage {
+                Usage::Subscription { window_7d, .. } => {
+                    let total: u64 = cents.iter().sum();
+                    let points = u64::from(window_7d) * 6;
+                    cents
+                        .iter()
+                        .map(|day| {
+                            (points * day)
+                                .checked_div(total)
+                                .map_or(0, |share| u32::try_from(share).unwrap_or(0))
+                        })
+                        .collect()
+                }
+                _ => cents
+                    .iter()
+                    .map(|day| u32::try_from(*day).unwrap_or(u32::MAX))
+                    .collect(),
+            };
+            AccountReport {
+                account: format!("{}/{}", entry.account.provider, entry.account.name),
+                default: entry.default,
+                week,
+                forecast_pct: None,
+                today_cents: None,
+                stop_cents: None,
+                resets_at: None,
+            }
+        })
+        .collect()
 }
 
 /// Whether a provider moves on to another account when the window of one is exhausted.
@@ -375,6 +446,38 @@ mod tests {
         )
         .unwrap();
         path
+    }
+
+    #[test]
+    fn each_account_has_a_week_with_its_default_flagged_and_the_spend_of_today_last() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("accounts.json");
+        std::fs::write(
+            &path,
+            r#"{"version": 1,
+                "accounts": [
+                  {"provider": "anthropic", "name": "perso", "method": "api_key", "source": "tmrw", "path": "/x"},
+                  {"provider": "anthropic", "name": "pro", "method": "api_key", "source": "tmrw", "path": "/y"}],
+                "default": {"anthropic": "perso"}}"#,
+        )
+        .unwrap();
+        let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+        journal.open_session("s1", "/p").unwrap();
+        let usage = tmrw_provider::Usage {
+            input_tokens: 1_000_000,
+            ..tmrw_provider::Usage::default()
+        };
+        journal
+            .record_turn_usage("s1", "claude-sonnet-4-5", &usage)
+            .unwrap();
+        let now = jiff::Timestamp::now().as_second();
+        let reports = weeks(&path, Some(&journal), now - now % 86_400);
+        assert_eq!(reports.len(), 2);
+        assert!(reports[0].default && !reports[1].default);
+        assert!(reports.iter().all(|report| report.week.len() == 7));
+        assert!(reports[0].week[6] > 0);
+        assert_eq!(reports[0].week[..6], [0; 6]);
+        assert_eq!(reports[1].week, [0; 7]);
     }
 
     #[tokio::test]

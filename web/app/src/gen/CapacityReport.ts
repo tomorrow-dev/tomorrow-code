@@ -5,7 +5,11 @@ import type { ProjectShare } from "./ProjectShare";
 import type { SwitchAlert } from "./SwitchAlert";
 import type { TopSession } from "./TopSession";
 
-export type CapacityReport = { alert: SwitchAlert | null, week_pct: number, forecast_pct: number, 
+export type CapacityReport = { alert: SwitchAlert | null, week_pct: number, 
+/**
+ * What every account spent over the last 7 days, in cents.
+ */
+week_cents: number, forecast_pct: number, 
 /**
  * The account that will be full first, and when.
  */
