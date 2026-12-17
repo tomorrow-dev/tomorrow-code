@@ -5,3 +5,5 @@ __pycache__/
 sdk/ts/dist/
 sdk/python/build/
 sdk/python/*.egg-info/
+
+crates/tmrw/.first-run-*
