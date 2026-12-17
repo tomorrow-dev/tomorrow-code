@@ -1516,3 +1516,42 @@ fn a_new_journal_is_created_in_one_transaction_within_a_second() {
         .unwrap();
     assert!(version >= 27, "the journal is migrated: {version}");
 }
+
+#[test]
+fn the_default_account_is_charged_only_for_claude_calls() {
+    let dir = tempfile::tempdir().unwrap();
+    let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+    let usage = tmrw_provider::Usage {
+        input_tokens: 1_000_000,
+        ..tmrw_provider::Usage::default()
+    };
+    journal.open_session("free", "/w").unwrap();
+    journal
+        .record_turn_usage("free", "mock/gpt-4o", &usage)
+        .unwrap();
+    journal
+        .record_turn_usage("free", "claude-sonnet-4-5", &usage)
+        .unwrap();
+    let claude = journal
+        .sessions_cost(&["free".into()])
+        .unwrap()
+        .cost_micro_usd;
+    let both_models = claude;
+    assert!(both_models > 0);
+    let only_claude = journal.account_cost_since("cle", true, 0).unwrap();
+    assert!(only_claude > 0 && only_claude < both_models);
+    assert_eq!(journal.account_cost_since("cle", false, 0).unwrap(), 0);
+    journal.open_session_as("named", "/w", Some("cle")).unwrap();
+    journal
+        .record_turn_usage("named", "mock/gpt-4o", &usage)
+        .unwrap();
+    let named = journal
+        .sessions_cost(&["named".into()])
+        .unwrap()
+        .cost_micro_usd;
+    assert!(named > 0);
+    assert_eq!(
+        journal.account_cost_since("cle", true, 0).unwrap(),
+        only_claude + named
+    );
+}

@@ -440,8 +440,9 @@ impl Journal {
     }
 
     /// What the sessions started on the account `name` cost since `since_ms`, in micro-dollars at
-    /// list prices, their subagents and the retained metrics with them; `default` also counts
-    /// the sessions that named no account.
+    /// list prices, their subagents and the retained metrics with them; `default` also counts the
+    /// Claude calls, served without an endpoint, of the sessions that named no account (an
+    /// endpoint's or another provider's call belongs to no account).
     pub fn account_cost_since(
         &self,
         name: &str,
@@ -455,14 +456,16 @@ impl Journal {
              LEFT JOIN sessions g ON g.id = p.parent_id
              WHERE u.created_at >= ?1
                AND (COALESCE(s.account, p.account, g.account) = ?2
-                    OR (?3 AND COALESCE(s.account, p.account, g.account) IS NULL))",
+                    OR (?3 AND COALESCE(s.account, p.account, g.account) IS NULL
+                        AND (lower(u.model) LIKE 'claude%' OR lower(u.model) LIKE 'anthropic/claude%')))",
             params![since_ms, name, default],
             |row| row.get(0),
         )?;
         let retained: i64 = self.conn.query_row(
             "SELECT COALESCE(SUM(cost_micro_usd), 0) FROM retained_metrics
              WHERE day >= strftime('%Y-%m-%d', ?1 / 1000, 'unixepoch')
-               AND (account = ?2 OR (?3 AND account = ''))",
+               AND (account = ?2 OR (?3 AND account = ''
+                    AND (lower(model) LIKE 'claude%' OR lower(model) LIKE 'anthropic/claude%')))",
             params![since_ms, name, default],
             |row| row.get(0),
         )?;

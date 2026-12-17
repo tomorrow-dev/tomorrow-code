@@ -25,7 +25,8 @@ pub(super) fn listed(path: &Path, journal: Option<&Journal>) -> Vec<Account> {
         .iter()
         .map(|account| {
             let default = registry.default.get(&account.provider) == Some(&account.name);
-            // A session that names no account runs on the default one of Anthropic.
+            // A session that names no account has its Claude calls, without endpoint, charged to the
+            // default Anthropic account; `account_cost_since` applies that rule.
             let unnamed = default && account.provider == tmrw_provider::ANTHROPIC;
             let spent = || {
                 journal
