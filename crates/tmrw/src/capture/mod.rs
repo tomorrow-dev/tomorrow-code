@@ -195,6 +195,9 @@ impl<'a> Tab<'a> {
             }
             "Log.entryAdded" if params["entry"]["level"] == "error" => {
                 let entry = &params["entry"];
+                if Self::is_implicit_favicon(entry) {
+                    return None;
+                }
                 let text = entry["text"].as_str()?;
                 Some(match entry["url"].as_str() {
                     Some(url) if !url.is_empty() => format!("{text} ({url})"),
@@ -203,6 +206,20 @@ impl<'a> Tab<'a> {
             }
             _ => None,
         }
+    }
+
+    /// The browser's own request for `/favicon.ico`, which the page never made.
+    fn is_implicit_favicon(entry: &Value) -> bool {
+        if entry["source"] != "network" {
+            return false;
+        }
+        let Some(url) = entry["url"].as_str() else {
+            return false;
+        };
+        let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+        let path_and_more = rest.find('/').map_or("", |i| &rest[i..]);
+        let path = path_and_more.split(['?', '#']).next().unwrap_or("");
+        path == "/favicon.ico"
     }
 
     /// The whole page as a PNG, `width` wide.
@@ -474,6 +491,14 @@ mod tests {
             Tab::error_of(&network).as_deref(),
             Some("404 (http://x/a.js)")
         );
+        for (url, kept) in [
+            ("http://127.0.0.1:8765/favicon.ico", false),
+            ("http://x/favicon.ico?v=2", false),
+            ("http://x/static/favicon.ico", true),
+        ] {
+            let entry = json!({ "method": "Log.entryAdded", "params": { "entry": { "level": "error", "source": "network", "text": "404", "url": url } } });
+            assert_eq!(Tab::error_of(&entry).is_some(), kept, "{url}");
+        }
     }
 
     #[test]
