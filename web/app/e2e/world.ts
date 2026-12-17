@@ -3,7 +3,7 @@
 // sort de la machine), comme `crates/tmrw/tests/pilot_world`. Les réponses du modèle arrivent en morceaux espacés :
 // le flux se voit dans la page.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { join, resolve } from "node:path";
 import { freePort, sleep } from "./cdp.ts";
@@ -106,6 +106,14 @@ export interface World {
   /** A pairing code of `tmrw web pair`, spent by the bench's browser. */
   code: string;
   project: string;
+  /** Runs `tmrw` in the project, as a person would in a terminal; its output, an error if it exits non-zero. */
+  tmrw(...args: string[]): string;
+  /** Runs `git` in the project; its output. */
+  git(...args: string[]): string;
+  /** The text of the backlog file of item `id` (`.tmrw/backlog/<id>-*.md`), empty when there is none. */
+  backlogFile(id: string): string;
+  /** Replaces the text of the backlog file of item `id`, as a hand edit would. */
+  editBacklogFile(id: string, edit: (text: string) => string): void;
   asked: Asked[];
   /** The end of the daemon's log, for a failure. */
   log(): string;
@@ -168,6 +176,24 @@ export async function startWorld(binary: string): Promise<World> {
   );
   const tmrw = (...args: string[]) =>
     execFileSync(binary, args, { cwd: project, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const gitOut = (...args: string[]) =>
+    execFileSync("git", args, { cwd: project, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const backlogName = (id: string) =>
+    readdirSync(join(project, ".tmrw/backlog")).find((f) => f.startsWith(`${id}-`) && f.endsWith(".md"));
+  const backlogFile = (id: string) => {
+    try {
+      const name = backlogName(id);
+      return name ? readFileSync(join(project, ".tmrw/backlog", name), "utf8") : "";
+    } catch {
+      return "";
+    }
+  };
+  const editBacklogFile = (id: string, edit: (text: string) => string) => {
+    const name = backlogName(id);
+    if (!name) throw new Error(`pas de fichier de backlog pour ${id}`);
+    const file = join(project, ".tmrw/backlog", name);
+    writeFileSync(file, edit(readFileSync(file, "utf8")));
+  };
   const out = openSync(path("daemon.out"), "a");
   // Own process group, killed whole if `daemon stop` fails; its sessions stop with `daemon stop`.
   const daemon: ChildProcess = spawn(binary, ["daemon", "run"], {
@@ -233,7 +259,7 @@ export async function startWorld(binary: string): Promise<World> {
     tmrw("project", "add");
     const code = /Code: (\S+)/.exec(tmrw("web", "pair"))?.[1];
     if (!code) throw new Error("`tmrw web pair` ne donne pas de code");
-    return { origin, code, project, asked, log, close };
+    return { origin, code, project, tmrw, git: gitOut, backlogFile, editBacklogFile, asked, log, close };
   } catch (e) {
     await close();
     throw e;

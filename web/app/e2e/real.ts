@@ -5,7 +5,10 @@
 //    des réglages affiché ; écrire, suivre le flux morceau par morceau ; un message après la fin d'un tour part au lieu
 //    de rester en file ; défilement laissé au lecteur pendant le flux, suivi en bas ; coupure réseau puis reprise sans
 //    rechargement ; changement de modèle affiché et pris par le tour suivant, gardé après rechargement.
-// 2. Chaque page, une fois par largeur : console (garde de `bench`), débordement, bandeau « Hors ligne » et délai du
+// 2. Backlog (parcours 16) : un élément créé en CLI puis accepté, un autre créé depuis Travail ; état « Fait » posé depuis
+//    la fiche (gardé deux battements plus tard, `done_at` posé), état posé en CLI vu par la page en moins d'une seconde,
+//    déplacement et rangs des fichiers, `backlog check` muet, aucun commit, `ready` sans cadrage refusé.
+// 3. Chaque page, une fois par largeur : console (garde de `bench`), débordement, bandeau « Hors ligne » et délai du
 //    premier rendu (le contenu de `main` ou du fil de session est là en moins de `FIRST_RENDER_MS`).
 // Usage : node e2e/real.ts [--tmrw target/debug/tmrw (défaut : $TMRW_BIN)] [--chrome google-chrome]
 // KEEP=1 garde la machine jetable, VERBOSE=1 date chaque étape.
@@ -271,6 +274,121 @@ async function session(
   return problems;
 }
 
+/** How long the page may take to show a change made behind its back, in ms (the daemon watches every 250 ms). */
+const LIVE_MS = 1000;
+
+/** Parcours 16: items made, set and ordered from the CLI and from Travail, on the real daemon. Returns the problems seen. */
+async function backlog(page: Page, world: World): Promise<string[]> {
+  const problems: string[] = [];
+  const check = (ok: boolean, what: string) => {
+    if (!ok) problems.push(`backlog : ${what}`);
+  };
+  const field = (id: string, name: string) =>
+    new RegExp(`^${name}: *"?([^"\\n]*)"?$`, "m").exec(world.backlogFile(id))?.[1] ?? "";
+  /** Each line of the list as `id|column|text`. */
+  const lines = () =>
+    page.eval<string[]>(
+      `[...document.querySelectorAll('.wk-line[data-id]')].map((l) => l.dataset.id + '|' + (l.closest('[data-col]')?.dataset.col ?? '') + '|' + l.innerText.replace(/\\s+/g, ' '))`,
+    );
+  /** The time the page takes to show a line `id` whose column and text match `shown`, in ms; -1 past LIVE_MS. */
+  const shows = async (id: string, shown: RegExp) => {
+    const start = Date.now();
+    while (Date.now() - start <= LIVE_MS) {
+      if ((await lines()).some((l) => l.startsWith(`${id}|`) && shown.test(l))) return Date.now() - start;
+      await sleep(25);
+    }
+    return -1;
+  };
+  const items = () =>
+    page.eval<{ id: string; title: string; status: string; done_at: number | null }[]>(
+      `fetch('/api/backlog').then((r) => r.json()).then((b) => b.items)`,
+    );
+  const command = (cmd: object) =>
+    page.eval<boolean>(
+      `fetch('/api/commands', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(${JSON.stringify(cmd)}) }).then((r) => r.ok)`,
+    );
+
+  await page.open("/work?v=list");
+  await page.settle();
+
+  // 1. The CLI makes an item and accepts it: the open page shows it without a reload.
+  const cli = /\b(\w{4}):/.exec(world.tmrw("backlog", "add", "Ticket CLI"))?.[1] ?? "";
+  check(cli !== "", "`backlog add` ne donne pas d'identifiant");
+  world.tmrw("backlog", "triage", cli, "accept");
+  const seen = await shows(cli, /Ticket CLI/);
+  check(seen >= 0, `« Ticket CLI » pas affiché en ${LIVE_MS} ms après la commande`);
+
+  // 2. Travail makes one: the file is there, to do.
+  await page.eval(`document.querySelector('.wk-new').click()`);
+  await write(page, ".wk-quick input[name=title]", "Ticket web");
+  const web = await until("fichier de « Ticket web »", async () => {
+    const found = (await items()).find((i) => i.title === "Ticket web");
+    return found && world.backlogFile(found.id) ? found.id : "";
+  });
+  check(field(web, "status") === "todo", `« Ticket web » a l'état « ${field(web, "status")} », pas « todo »`);
+
+  // 3. Travail sets « Fait » on the CLI item: the file follows at once, and keeps it two beats later.
+  await until(
+    `ligne de ${cli} : ${await page.eval<string>(`location.href + document.body.innerText.slice(0, 600)`)}`,
+    () => page.eval<boolean>(`!!document.querySelector('.wk-line[data-id="${cli}"] button.ui-row-title')`),
+  );
+  await page.eval(`document.querySelector('.wk-line[data-id="${cli}"] button.ui-row-title').click()`);
+  await until("fiche de l'élément", () =>
+    page.eval<boolean>(`!!document.querySelector('.wk-props .wk-choice-b')`),
+  );
+  await page.eval(`document.querySelector('.wk-props .wk-choice-b').click()`);
+  await until("menu d'état", () =>
+    page.eval<boolean>(`!!document.querySelector('.wk-choice-m [role=option]')`),
+  );
+  await page.eval(`[...document.querySelectorAll('.wk-choice-m [role=option]')].at(-1).click()`);
+  const start = Date.now();
+  while (field(cli, "status") !== "done" && Date.now() - start <= LIVE_MS) await sleep(25);
+  check(
+    field(cli, "status") === "done",
+    `état « ${field(cli, "status")} » dans le fichier ${LIVE_MS} ms après « Fait »`,
+  );
+  await sleep(3000);
+  check(
+    field(cli, "status") === "done",
+    `l'état « Fait » n'est pas gardé : « ${field(cli, "status")} » 3 s après`,
+  );
+  const doneAt = (await items()).find((i) => i.id === cli)?.done_at;
+  check(!!doneAt, "pas de date de fin (`done_at`) sur l'élément fait");
+
+  // 4. The CLI starts the web item: the page shows « En cours ».
+  world.tmrw("backlog", "status", web, "doing");
+  check(
+    (await shows(web, /^\w+\|doing\|/)) >= 0,
+    `« Ticket web » pas dans la colonne « En cours » en ${LIVE_MS} ms après la commande (${(await lines()).find((l) => l.startsWith(`${web}|`))})`,
+  );
+
+  // 5. Order: the last of the two goes first, and the ranks of the files follow.
+  const [a = "", b = ""] = [cli, web].sort((x, y) => field(x, "rank").localeCompare(field(y, "rank")));
+  check(await command({ cmd: "backlog_move", id: b, before: a, after: null }), "déplacement refusé");
+  await until("rangs inversés", async () => field(b, "rank") < field(a, "rank"));
+
+  // 6. Coherence: no complaint, no commit, only `.tmrw/` changed.
+  check(world.tmrw("backlog", "check").trim() === "", "`backlog check` dit quelque chose");
+  check(world.git("rev-list", "--count", "HEAD").trim() === "1", "un commit a été fait");
+  const dirty = world
+    .git("status", "--porcelain")
+    .split("\n")
+    .filter((l) => l && !l.includes(".tmrw/"));
+  check(dirty.length === 0, `fichiers touchés hors de .tmrw/ : ${dirty.join(", ")}`);
+
+  // 7. A hand edit to « ready » without a framing is refused by the check.
+  const hand = /\b(\w{4}):/.exec(world.tmrw("backlog", "add", "Ticket main"))?.[1] ?? "";
+  world.editBacklogFile(hand, (t) => t.replace(/^status: .*$/m, "status: ready"));
+  let refused = false;
+  try {
+    world.tmrw("backlog", "check");
+  } catch {
+    refused = true;
+  }
+  check(refused, "`backlog check` accepte un élément « ready » sans cadrage");
+  return problems;
+}
+
 /** Every page, once per width: first render, overflow, offline banner, development text. */
 async function pages(page: Page): Promise<string[]> {
   const problems: string[] = [];
@@ -380,6 +498,8 @@ try {
         );
         throw new Error(`${(e as Error).message}\npage : ${seen}`);
       }
+      problems.push(...(await backlog(page, world)));
+      step(`parcours backlog : ${problems.length ? problems.join(" | ") : "ok"}`);
       step("pages");
       problems.push(...(await pages(page)));
       // Said before the console guard of `bench`, which may end the process.
@@ -397,6 +517,6 @@ if (failure) throw failure;
 console.log(
   problems.length
     ? `${problems.length} problème(s)`
-    : "ok (session, console, débordement, hors ligne, premier rendu)",
+    : "ok (session, backlog, console, débordement, hors ligne, premier rendu)",
 );
 process.exit(problems.length ? 1 : 0);
