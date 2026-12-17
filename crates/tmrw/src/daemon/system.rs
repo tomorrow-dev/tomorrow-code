@@ -390,17 +390,17 @@ fn maintenance(data: &Path) -> Vec<MaintenanceRow> {
     vec![
         MaintenanceRow {
             id: "backup".to_owned(),
-            title: "Journal backup".to_owned(),
+            title: Phrase::new("daemon.maintenance_backup").into(),
             detail: backup.into(),
         },
         MaintenanceRow {
             id: "update".to_owned(),
-            title: "Update".to_owned(),
+            title: Phrase::new("daemon.maintenance_update").into(),
             detail: super::updater::Status::read(data).phrase(),
         },
         MaintenanceRow {
             id: "retention".to_owned(),
-            title: "Retention".to_owned(),
+            title: Phrase::new("daemon.maintenance_retention").into(),
             detail: Phrase::new("daemon.retention_detail")
                 .with(data.join("journal.db").display())
                 .into(),
@@ -510,6 +510,12 @@ fn kind(event: &SecurityEvent) -> (AuditKind, &'static str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_maintenance_titles_are_daemon_phrases() {
+        let rows = maintenance(Path::new("/nonexistent"));
+        assert!(rows.iter().all(|row| row.title.contains("daemon.maintenance_")));
+    }
 
     #[test]
     fn a_staged_host_replaces_only_the_fields_its_file_gives() {

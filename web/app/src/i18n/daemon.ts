@@ -84,6 +84,9 @@ export const fr = {
   "daemon.update_hourly": "Version {0} · vérifiée chaque heure par le daemon installé",
   "daemon.backup_detail": "Copie cohérente dans {0}, les {1} dernières gardées · aucune pour l'instant",
   "daemon.backup_latest": "Copie cohérente dans {0}, les {1} dernières gardées · dernière : {2} ({3})",
+  "daemon.maintenance_backup": "Copie du journal",
+  "daemon.maintenance_update": "Mise à jour",
+  "daemon.maintenance_retention": "Rétention",
   "daemon.retention_detail": "Journal dans {0} · `tmrw db prune` efface les anciennes sessions",
   "daemon.np_not_a_folder": "{0} n'est pas un dossier",
 };
@@ -172,6 +175,9 @@ export const en: typeof fr = {
   "daemon.update_hourly": "Version {0} · checked every hour by the installed daemon",
   "daemon.backup_detail": "Consistent copy in {0}, the {1} latest kept · none yet",
   "daemon.backup_latest": "Consistent copy in {0}, the {1} latest kept · latest: {2} ({3})",
+  "daemon.maintenance_backup": "Journal backup",
+  "daemon.maintenance_update": "Update",
+  "daemon.maintenance_retention": "Retention",
   "daemon.retention_detail": "Journal in {0} · `tmrw db prune` erases the old sessions",
   "daemon.np_not_a_folder": "{0} is not a folder",
 };
