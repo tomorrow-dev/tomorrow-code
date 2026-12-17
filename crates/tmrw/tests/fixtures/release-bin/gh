@@ -1,0 +1,28 @@
+#!/bin/sh
+# Stand-in for gh in the release test: a release lands in a local origin and a local mirror.
+[ "$1 $2" = "release create" ] || exit 0
+shift 2
+tag="$1"
+shift
+echo "gh release create $tag $*" >>"$TMRW_FAKE_LOG"
+if [ -e "$TMRW_FAKE_GH_FAIL" ]; then
+  rm -f "$TMRW_FAKE_GH_FAIL"
+  echo "gh: simulated failure" >&2
+  exit 1
+fi
+mkdir -p "$TMRW_FAKE_MIRROR/$tag"
+target=
+for arg in "$@"; do
+  case "$arg" in
+    --target) target=next ;;
+    --*) target= ;;
+    *)
+      if [ "$target" = next ]; then
+        git -C "$TMRW_FAKE_ORIGIN" tag "$tag" "$arg"
+        target=
+      elif [ -f "$arg" ]; then
+        cp "$arg" "$TMRW_FAKE_MIRROR/$tag/"
+      fi
+      ;;
+  esac
+done

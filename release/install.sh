@@ -2,11 +2,13 @@
 # Installs tmrw on a Linux host (x86_64 or aarch64) and keeps it up to date:
 #   curl -fsSL https://raw.githubusercontent.com/tomorrow-dev/tomorrow-code/main/release/install.sh | sh
 # TMRW_CHANNEL: `latest` (default, the nightlies), `stable`, or a version, which freezes it.
+# TMRW_RELEASE_BASE and TMRW_RELEASE_KEY: another download root and public key (the release test).
 # TMRW_NO_DAEMON=1: no background service, so no automatic updates.
 set -eu
 
 repo=tomorrow-dev/tomorrow-code
-key=RWQvmsEeD/H4yeZNL6KkQ9FjdbfBDNIfE97HanMNGnWqUvtfgdaLh4aM
+key=${TMRW_RELEASE_KEY:-RWQvmsEeD/H4yeZNL6KkQ9FjdbfBDNIfE97HanMNGnWqUvtfgdaLh4aM}
+base=${TMRW_RELEASE_BASE:-https://github.com/$repo/releases/download}
 channel=${TMRW_CHANNEL:-latest}
 bin_dir=$HOME/.local/bin
 
@@ -38,8 +40,8 @@ asset=tmrw-$arch-unknown-linux-musl
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 echo "Downloading tmrw ${tag#v} ($arch)..."
-curl -fsSL -o "$tmp/tmrw" "https://github.com/$repo/releases/download/$tag/$asset"
-curl -fsSL -o "$tmp/tmrw.minisig" "https://github.com/$repo/releases/download/$tag/$asset.minisig"
+curl -fsSL -o "$tmp/tmrw" "$base/$tag/$asset" || fail "no tmrw ${tag#v} for $arch."
+curl -fsSL -o "$tmp/tmrw.minisig" "$base/$tag/$asset.minisig" || fail "no signature for tmrw ${tag#v} ($arch)."
 if command -v minisign >/dev/null; then
   minisign -Vq -P "$key" -m "$tmp/tmrw" -x "$tmp/tmrw.minisig" || fail "bad signature, nothing installed."
 else

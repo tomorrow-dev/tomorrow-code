@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stand-in for pnpm in the release test: the web client is not built.
+exit 0

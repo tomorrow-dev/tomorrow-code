@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stand-in for cargo in the release test: a build copies the binary under test, nothing else runs.
+case "$1" in
+  zigbuild)
+    shift
+    args="$*"
+    echo "zigbuild $args" >>"$TMRW_FAKE_LOG"
+    while [ $# -gt 0 ]; do
+      if [ "$1" = --target ]; then
+        mkdir -p "target/$2/dist"
+        cp "$TMRW_FAKE_BIN" "target/$2/dist/tmrw"
+      fi
+      shift
+    done
+    ;;
+esac
+exit 0

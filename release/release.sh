@@ -13,7 +13,7 @@
 # of memory (the two final rustc of the dist profile need about 2.5 + 5 GB); TMRW_RELEASE_SERIAL=1|0 forces the choice.
 # TMRW_RELEASE_NICE=1 lowers the parallelism to nice -n 19 -j 6. The git
 # dependencies (tomorrow-source) are fetched here and copied to the build host, which has no access to them.
-# A stable interrupted after its version commit reached main resumes from that commit when rerun.
+# A stable interrupted after its version commit reached main resumes from that commit when rerun, even once main moved on.
 # Needs cargo-zigbuild and zig (cross builds) and minisign. The key is ~/.minisign/tmrw.key (MINISIGN_KEY),
 # its public half crates/tmrw/minisign.pub; create the pair once with
 #   minisign -G -W -p crates/tmrw/minisign.pub -s ~/.minisign/tmrw.key
@@ -40,7 +40,10 @@ work="${TMRW_RELEASE_DIR:-$HOME/.cache/tmrw-release}"
 git -C "$root" fetch -q --tags origin
 version="$("$root/release/version.sh" next "$rev")"
 resume=false
-if $stable && [ "$(git -C "$root" log -1 --format=%s "$rev")" = "chore(release): v$version" ]; then
+version_commit=""
+$stable && version_commit="$(git -C "$root" log -1 --format=%H --grep="^chore(release): v${version//./\\.}\$" "$rev")"
+if [ -n "$version_commit" ]; then
+  rev="$version_commit"
   resume=true
   notes="$(git -C "$root" show "$rev:CHANGELOG.md" | awk -v h="## $version " 'index($0, h) == 1 { on = 1 } on && /^## / && index($0, h) != 1 { exit } on { print }')"
   echo "resuming the stable v$version from its version commit $(git -C "$root" rev-parse --short "$rev")" >&2
