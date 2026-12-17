@@ -224,7 +224,12 @@ impl Installed {
                 PathBuf::from(path)
             }
         };
-        LoadedPlugin::open(id, &root, &self.data, warnings, errors)
+        let mut plugin = LoadedPlugin::open(id, &root, &self.data, warnings, errors)?;
+        plugin.install = Some((
+            install["scope"].as_str().unwrap_or("user").to_owned(),
+            install["version"].as_str().map(str::to_owned),
+        ));
+        Some(plugin)
     }
 }
 

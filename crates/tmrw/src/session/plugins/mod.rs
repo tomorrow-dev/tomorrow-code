@@ -316,6 +316,31 @@ impl Plugins {
         self.loaded.iter().map(LoadedPlugin::describe).collect()
     }
 
+    /// The plugins Claude Code installed that the session loads, read in place, as `plugin list`
+    /// shows them.
+    pub(crate) fn from_claude_code(
+        vars: &HashMap<String, String>,
+        root: &Path,
+    ) -> Vec<ClaudeCodePlugin> {
+        enabled(vars, root, &mut Vec::new())
+            .loaded
+            .iter()
+            .filter_map(|plugin| {
+                let (scope, installed) = plugin.install.as_ref()?;
+                let version = plugin.manifest["version"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .or_else(|| installed.clone());
+                Some(ClaudeCodePlugin {
+                    id: plugin.id().to_owned(),
+                    version,
+                    scope: scope.clone(),
+                    root: plugin.root().to_path_buf(),
+                })
+            })
+            .collect()
+    }
+
     /// The `plugin_errors` of the `system/init` line: the plugins that did not load.
     pub fn errors(&self) -> Vec<Value> {
         self.errors.iter().map(PluginError::describe).collect()
@@ -391,6 +416,14 @@ fn enabled(vars: &HashMap<String, String>, root: &Path, warn: &mut Vec<String>) 
     )
 }
 
+/// A plugin of Claude Code the session loads: its id, version, install scope and folder.
+pub(crate) struct ClaudeCodePlugin {
+    pub(crate) id: String,
+    pub(crate) version: Option<String>,
+    pub(crate) scope: String,
+    pub(crate) root: PathBuf,
+}
+
 /// A plugin the session loads: where it is, its data folder, and its manifest.
 #[derive(Debug)]
 struct LoadedPlugin {
@@ -400,6 +433,8 @@ struct LoadedPlugin {
     name: String,
     /// `.claude-plugin/plugin.json`, or `null` when it has none.
     manifest: Value,
+    /// The scope and version of the install Claude Code recorded and the session retained.
+    install: Option<(String, Option<String>)>,
 }
 
 impl LoadedPlugin {
@@ -447,6 +482,7 @@ impl LoadedPlugin {
             name: id.split('@').next().unwrap_or(id).to_owned(),
             plugin,
             manifest,
+            install: None,
         })
     }
 

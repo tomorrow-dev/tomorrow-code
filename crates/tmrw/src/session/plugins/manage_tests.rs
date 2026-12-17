@@ -1,5 +1,6 @@
 //! `tmrw plugin` against the files Claude Code 2.1.330 wrote and the outputs it printed.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use clap::Parser;
@@ -563,4 +564,109 @@ fn slash_plugin_lists_the_plugins_and_marketplaces_and_runs_the_subcommands() {
         "✔ Successfully disabled plugin: demo (scope: user)"
     );
     assert!(home.slash("frobnicate").contains("frobnicate"));
+}
+
+/// `senior-mode@senior-mode` installed by Claude Code at `scope`, enabled, with a home of its own.
+fn claude_code_home(scope: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let work = dir.path().join("work");
+    std::fs::create_dir_all(work.join(".git")).unwrap();
+    let cache = dir.path().join(".claude/plugins/cache/senior-mode");
+    std::fs::create_dir_all(cache.join(".claude-plugin")).unwrap();
+    std::fs::write(
+        cache.join(".claude-plugin/plugin.json"),
+        r#"{"name":"senior-mode"}"#,
+    )
+    .unwrap();
+    let write = |relative: &str, value: Value| {
+        let path = dir.path().join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, value.to_string()).unwrap();
+    };
+    write(
+        ".claude/plugins/installed_plugins.json",
+        json!({"version": 2, "plugins": {"senior-mode@senior-mode": [
+            {"scope": scope, "installPath": cache, "version": "1.2.0", "projectPath": work}]}}),
+    );
+    write(
+        ".claude/plugins/known_marketplaces.json",
+        json!({"senior-mode": {"source": {"source": "github", "repo": "a/b"},
+                               "installLocation": dir.path().join("none")}}),
+    );
+    write(
+        ".claude/settings.json",
+        json!({"enabledPlugins": {"senior-mode@senior-mode": true}}),
+    );
+    (dir, work)
+}
+
+fn list_of(dir: &Path, work: &Path, json: bool) -> String {
+    let vars = HashMap::from([("HOME".to_owned(), dir.display().to_string())]);
+    let home = PluginHome::new(&dir.join(".config/tmrw"), work).reading_claude_code(&vars);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let command = match json {
+        true => &["list", "--json"][..],
+        false => &["list"][..],
+    };
+    let cli = Cli::try_parse_from(["tmrw", "plugin"].iter().chain(command)).unwrap();
+    let Some(Command::Plugin(command)) = cli.command else {
+        panic!("a plugin command");
+    };
+    home.run(command, &mut out, &mut err);
+    String::from_utf8(out).unwrap()
+}
+
+fn tree(dir: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut files = Vec::new();
+    let mut stack = vec![dir.join(".claude")];
+    while let Some(path) = stack.pop() {
+        if path.is_dir() {
+            stack.extend(std::fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()));
+        } else {
+            files.push((path.clone(), std::fs::read(&path).unwrap()));
+        }
+    }
+    files.sort();
+    files
+}
+
+#[test]
+fn list_shows_the_claude_code_plugins_the_session_loads_without_writing() {
+    for scope in ["user", "project", "local"] {
+        let (dir, work) = claude_code_home(scope);
+        let before = tree(dir.path());
+
+        let text = list_of(dir.path(), &work, false);
+        assert!(
+            text.contains("❯ senior-mode@senior-mode"),
+            "{scope}: {text}"
+        );
+        assert!(text.contains(&format!("Scope: {scope}")), "{text}");
+        assert!(text.contains("Version: 1.2.0"), "{text}");
+        assert!(text.contains("Read from Claude Code: "), "{text}");
+        let listed: Value = serde_json::from_str(&list_of(dir.path(), &work, true)).unwrap();
+        assert_eq!(listed[0]["origin"], "claude-code");
+        assert_eq!(listed[0]["id"], "senior-mode@senior-mode");
+        assert_eq!(tree(dir.path()), before);
+    }
+}
+
+#[test]
+fn list_shows_one_entry_when_tmrw_and_claude_code_install_the_same_plugin() {
+    let (dir, work) = claude_code_home("user");
+    let own = dir.path().join(".config/tmrw/plugins");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(
+        own.join("installed_plugins.json"),
+        json!({"version": 2, "plugins": {"senior-mode@senior-mode": [
+            {"scope": "user", "installPath": dir.path().join(".claude/plugins/cache/senior-mode"),
+             "version": "9.9.9"}]}})
+        .to_string(),
+    )
+    .unwrap();
+
+    let text = list_of(dir.path(), &work, false);
+
+    assert_eq!(text.matches("senior-mode@senior-mode").count(), 1, "{text}");
+    assert!(!text.contains("Read from Claude Code"), "{text}");
 }

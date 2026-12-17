@@ -30,6 +30,8 @@ pub struct PluginHome {
     consent: std::sync::Arc<std::sync::Mutex<super::command_source::Consent>>,
     /// Run from a session (`/plugin`): no question is asked on the terminal.
     in_session: bool,
+    /// The process's variables, where the plugins of Claude Code are found (read-only).
+    vars: Option<HashMap<String, String>>,
 }
 
 impl PluginHome {
@@ -40,7 +42,14 @@ impl PluginHome {
             cwd: root.to_path_buf(),
             consent: std::sync::Arc::default(),
             in_session: false,
+            vars: None,
         }
+    }
+
+    /// `list` also shows the plugins of Claude Code that `vars` lead to.
+    pub fn reading_claude_code(mut self, vars: &HashMap<String, String>) -> Self {
+        self.vars = Some(vars.clone());
+        self
     }
 
     /// The home of the process's variables and of `cwd`; `None` without `HOME`.
@@ -54,7 +63,7 @@ impl PluginHome {
         let root = tmrw_config::project_root(cwd, home.as_deref());
         Some(Self {
             cwd: cwd.to_path_buf(),
-            ..Self::new(&config_dir, &root)
+            ..Self::new(&config_dir, &root).reading_claude_code(vars)
         })
     }
 
@@ -327,26 +336,37 @@ impl PluginHome {
         let settings = self.settings()?;
         let mut records = installed.get("plugins").map(Node::keys).unwrap_or_default();
         records.sort_unstable();
-        let mut listed = Vec::new();
+        let mut listed: Vec<Box<dyn Entry>> = Vec::new();
+        let own = records
+            .iter()
+            .map(|id| (*id).to_owned())
+            .collect::<Vec<_>>();
         for id in records {
             let entries = match installed.get("plugins").and_then(|all| all.get(id)) {
                 Some(Node::Array(entries)) => entries.clone(),
                 _ => continue,
             };
             for entry in entries {
-                listed.push(Listed::new(id, &entry, &known, &settings));
+                listed.push(Box::new(Listed::new(id, &entry, &known, &settings)));
+            }
+        }
+        if let Some(vars) = &self.vars {
+            for plugin in super::Plugins::from_claude_code(vars, &self.root) {
+                if !own.contains(&plugin.id) {
+                    listed.push(Box::new(plugin));
+                }
             }
         }
         let text = match json {
             true => {
-                let items = listed.iter().map(Listed::json).collect::<Vec<_>>();
+                let items = listed.iter().map(|entry| entry.json()).collect::<Vec<_>>();
                 serde_json::to_string_pretty(&Node::Array(items)).map_err(|e| e.to_string())?
             }
             false if listed.is_empty() => {
                 "No plugins installed. Use `claude plugin install` to install a plugin.".to_owned()
             }
             false => {
-                let blocks = listed.iter().map(Listed::text).collect::<String>();
+                let blocks = listed.iter().map(|entry| entry.text()).collect::<String>();
                 // The last block's blank line ends the output.
                 format!("Installed plugins:\n\n{}", blocks.trim_end_matches('\n')) + "\n"
             }
@@ -1102,6 +1122,51 @@ impl Report {
             }
         }
         i32::from(!self.ok)
+    }
+}
+
+/// A line of `plugin list`: each origin of plugin shows itself.
+trait Entry {
+    fn text(&self) -> String;
+    fn json(&self) -> Node;
+}
+
+impl Entry for Listed {
+    fn text(&self) -> String {
+        Listed::text(self)
+    }
+
+    fn json(&self) -> Node {
+        Listed::json(self)
+    }
+}
+
+impl Entry for super::ClaudeCodePlugin {
+    fn text(&self) -> String {
+        let mut text = format!("  ❯ {}\n", self.id);
+        if let Some(version) = &self.version {
+            text.push_str(&format!("    Version: {version}\n"));
+        }
+        text.push_str(&format!("    Scope: {}\n", self.scope));
+        text.push_str("    Status: ✔ enabled\n");
+        text.push_str(&format!(
+            "    Read from Claude Code: {}\n\n",
+            self.root.display()
+        ));
+        text
+    }
+
+    fn json(&self) -> Node {
+        let text = |value: &str| Node::Scalar(value.into());
+        let mut entries = vec![("id".to_owned(), text(&self.id))];
+        if let Some(version) = &self.version {
+            entries.push(("version".into(), text(version)));
+        }
+        entries.push(("scope".into(), text(&self.scope)));
+        entries.push(("enabled".into(), Node::Scalar(true.into())));
+        entries.push(("installPath".into(), text(&self.root.display().to_string())));
+        entries.push(("origin".into(), text("claude-code")));
+        Node::Object(entries)
     }
 }
 
