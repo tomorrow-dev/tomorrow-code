@@ -736,7 +736,7 @@ fn web_status(status: Status) -> BacklogStatus {
     }
 }
 
-fn status(status: BacklogStatus) -> Status {
+pub(super) fn status(status: BacklogStatus) -> Status {
     match status {
         BacklogStatus::Proposed => Status::Proposed,
         BacklogStatus::Framing => Status::Framing,
@@ -1201,13 +1201,37 @@ pub(crate) fn closed_by_person(data: &Path, root: &Path, id: &str) {
     });
 }
 
-pub(super) fn set_status(root: &Path, id: &str, to: BacklogStatus) -> Result<(), tmrw_work::Error> {
-    if let Some(incidents) = super::Incidents::of_user() {
-        incidents.status_forced(root, id, status(to));
+/// The person changing the state of an item: the same effects whichever surface they use.
+pub(crate) struct PersonMove {
+    data: PathBuf,
+}
+
+impl PersonMove {
+    pub(crate) fn new(data: &Path) -> Self {
+        Self {
+            data: data.to_path_buf(),
+        }
     }
-    TrackedStore::open(root)
-        .set_status(id, status(to))
-        .map(drop)
+
+    /// Records the incident, then (for done) the note the pilot reads before it can see the file,
+    /// writes the file, then the delivery.
+    pub(crate) fn set_status(
+        &self,
+        root: &Path,
+        id: &str,
+        to: Status,
+    ) -> Result<tmrw_work::Item, tmrw_work::Error> {
+        super::Incidents::at(self.data.join("journal.db")).status_forced(root, id, to);
+        if to == Status::Done {
+            closed_by_person(&self.data, root, id);
+        }
+        let item = TrackedStore::open(root).set_status(id, to)?;
+        if to == Status::Done {
+            super::productivity::Productivity::new(&self.data)
+                .done(&ticket(root, id), jiff::Timestamp::now().as_second());
+        }
+        Ok(item)
+    }
 }
 
 pub(super) fn set_fields(
@@ -1312,6 +1336,26 @@ mod tests {
 
     fn create(root: &Path, title: &str, milestone: Option<String>) -> Result<(), tmrw_work::Error> {
         Draft::quick(title, milestone).create(root)
+    }
+
+    #[test]
+    fn a_move_to_done_by_the_person_notes_it_and_counts_a_delivery() {
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        create(root.path(), "Ship", None).unwrap();
+        let id = TrackedStore::open(root.path()).items().unwrap()[0]
+            .id
+            .clone();
+        PersonMove::new(data.path())
+            .set_status(root.path(), &id, Status::Done)
+            .unwrap();
+        assert!(closed_dir(data.path()).join(format!("{id}.txt")).exists());
+        let flow = super::super::productivity::Productivity::new(data.path()).flow();
+        assert!(
+            flow.deliveries
+                .iter()
+                .any(|d| d.item == ticket(root.path(), &id))
+        );
     }
 
     #[test]
@@ -1577,7 +1621,9 @@ mod tests {
         let root = dir.path();
         create(root, "export", None).unwrap();
         let id = TrackedStore::open(root).items().unwrap().remove(0).id;
-        set_status(root, &id, BacklogStatus::Test).unwrap();
+        PersonMove::new(dir.path())
+            .set_status(root, &id, Status::Test)
+            .unwrap();
         let proofs = proof_folder(root, &id);
         std::fs::create_dir_all(&proofs).unwrap();
         std::fs::write(proofs.join("after.png"), b"png").unwrap();
@@ -1673,8 +1719,10 @@ mod tests {
 
         let (one, two) = (backlog.items[0].id.clone(), backlog.items[1].id.clone());
         assert_eq!(owner(&roots, &two), Some(root.clone()));
-        set_status(&root, &one, BacklogStatus::Done).unwrap();
-        set_status(&root, &two, BacklogStatus::Test).unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let person = PersonMove::new(data.path());
+        person.set_status(&root, &one, Status::Done).unwrap();
+        person.set_status(&root, &two, Status::Test).unwrap();
         place(&root, &two, Some(&one), None).unwrap();
         rename(&root, &one, "uno").unwrap();
         remove(&root, &one).unwrap();

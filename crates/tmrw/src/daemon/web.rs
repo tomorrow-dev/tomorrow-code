@@ -2966,15 +2966,9 @@ impl Backend for DaemonBackend {
             }
             Command::BacklogSetStatus { id, status } => {
                 let root = self.backlog_owner(&id)?;
-                super::backlog::set_status(&root, &id, status)
+                super::backlog::PersonMove::new(&self.data)
+                    .set_status(&root, &id, super::backlog::status(status))
                     .map_err(|e| Rejected::new(e.to_string()))?;
-                if status == tmrw_web_types::BacklogStatus::Done {
-                    super::backlog::closed_by_person(&self.data, &root, &id);
-                    super::productivity::Productivity::new(&self.data).done(
-                        &super::backlog::ticket(&root, &id),
-                        jiff::Timestamp::now().as_second(),
-                    );
-                }
                 Ok(None)
             }
             Command::BacklogStart { id } => {

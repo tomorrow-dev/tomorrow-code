@@ -194,17 +194,15 @@ fn set_status(root: &Path, id: &str, status: &str, out: &mut dyn Write) -> i32 {
         let _ = writeln!(out, "unknown status `{status}`");
         return 2;
     };
-    if status == tmrw_work::Status::Done
-        && !from_agent()
+    if !from_agent()
         && let Ok(dirs) = tmrw_config::Dirs::from_env()
         && let Some(data) = dirs.journal().parent()
     {
-        crate::daemon::backlog::closed_by_person(data, root, id);
-    }
-    if !from_agent()
-        && let Ok(dirs) = tmrw_config::Dirs::from_env()
-    {
-        crate::daemon::Incidents::at(dirs.journal()).status_forced(root, id, status);
+        return done(
+            crate::daemon::backlog::PersonMove::new(data).set_status(root, id, status),
+            |item| format!("{} is {}: {}", item.id, item.status, item.title),
+            out,
+        );
     }
     done(
         tmrw_work::TrackedStore::open(root).set_status(id, status),
@@ -213,7 +211,6 @@ fn set_status(root: &Path, id: &str, status: &str, out: &mut dyn Write) -> i32 {
     )
 }
 
-/// Whether the command runs from the shell of an agent, which sets `CLAUDECODE`.
 fn from_agent() -> bool {
     std::env::var("CLAUDECODE").is_ok_and(|value| value == "1")
 }

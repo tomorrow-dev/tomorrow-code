@@ -72,13 +72,6 @@ impl Incidents {
         }
     }
 
-    /// The incidents of the daemon of this user.
-    pub(crate) fn of_user() -> Option<Self> {
-        tmrw_config::Dirs::from_env()
-            .ok()
-            .map(|dirs| Self::at(dirs.journal()))
-    }
-
     /// Records an incident of `kind` on `subject` of the project `project`, and alerts the person;
     /// whether it was new. The same one within [`SAME_WITHIN_MS`] is neither recorded nor told.
     pub fn record(&self, kind: IncidentKind, project: &str, subject: &str, message: &str) -> bool {
