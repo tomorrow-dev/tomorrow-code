@@ -459,6 +459,9 @@ impl Executor {
                         .windows
                         .iter()
                         .find(|pace| pace.spent() && pace.window() == QuotaWindow::SevenDay);
+                    if stop.is_none() {
+                        self.settle_stop_notices(&root);
+                    }
                     if let Some(reason) = reason
                         && (!matches!(stop, Some(super::pilot::Stop::Quota(_))) || week.is_some())
                     {
@@ -468,11 +471,14 @@ impl Executor {
                             }
                             _ => reason,
                         };
-                        self.notice_stop(&root, &reason);
+                        if let Some(stop) = &stop {
+                            self.notice_pilot_stop(&root, stop, &reason);
+                        }
                     }
                 }
             }
             for root in self.pilots.stale(|root| modes.stop(&key(root)).is_some()) {
+                self.settle_stop_notices(&root);
                 let _ = file.set_stop(&key(&root), None);
             }
             for root in self.pilots.roots() {
@@ -2895,8 +2901,58 @@ impl Executor {
         });
     }
 
-    /// Tells the person through the inbox why the pilot of `root` stopped.
+    /// Tells the person through the inbox why the pilot of `root` stopped; the notice is put
+    /// away when the stop lifts.
+    /// A question already waits in the inbox: it is not told twice.
+    fn notice_pilot_stop(&self, root: &Path, stop: &super::pilot::Stop, reason: &str) {
+        if matches!(stop, super::pilot::Stop::Question) {
+            return;
+        }
+        self.record_notice(root, json!({ "notice": reason, "stop": true }));
+    }
+
+    /// Puts away the notices of a stop of the pilot of `root` that still wait: its cause is gone.
+    fn settle_stop_notices(&self, root: &Path) {
+        let Ok(journal) = Journal::open(&self.journal) else {
+            return;
+        };
+        let project = root.to_string_lossy();
+        let mut after = 0;
+        loop {
+            let Ok(page) = journal.inbox_pending(after, 500) else {
+                return;
+            };
+            for entry in page.entries {
+                if entry.kind == InboxKind::Notice
+                    && entry.project == project
+                    && entry.question.get("stop").and_then(serde_json::Value::as_bool) == Some(true)
+                {
+                    let _ = journal.record_inbox(&InboxEntry {
+                        state: InboxState::Cancelled,
+                        settled_by: None,
+                        updated_at: Self::now_ms(),
+                        ..entry
+                    });
+                }
+            }
+            match page.next {
+                Some(next) => after = next,
+                None => return,
+            }
+        }
+    }
+
+    fn now_ms() -> i64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_millis() as i64)
+    }
+
     fn notice_stop(&self, root: &Path, reason: &str) {
+        self.record_notice(root, json!({ "notice": reason }));
+    }
+
+    fn record_notice(&self, root: &Path, question: serde_json::Value) {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_millis() as i64);
@@ -2906,7 +2962,7 @@ impl Executor {
                 session: SessionId(String::new()),
                 project: root.to_string_lossy().into_owned(),
                 kind: InboxKind::Notice,
-                question: json!({ "notice": reason }),
+                question,
                 recommendation: None,
                 reversible: true,
                 due_at: None,
@@ -6430,6 +6486,25 @@ fn sheet_body(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stop_of_the_pilot_is_told_once_and_put_away_when_it_lifts() {
+        use super::super::pilot::Stop;
+        let bench = super::bench::DeliveryBench::new();
+        let executor = &bench.executor;
+        let root = bench.root().to_path_buf();
+        executor.notice_pilot_stop(&root, &Stop::Question, &Stop::Question.reason());
+        let journal = Journal::open(&bench.journal).unwrap();
+        assert!(journal.inbox_pending(0, 10).unwrap().entries.is_empty());
+        let failing = Stop::Failures("t".into());
+        executor.notice_pilot_stop(&root, &failing, &failing.reason());
+        executor.notice_stop(&root, "backlog update: x");
+        assert_eq!(journal.inbox_pending(0, 10).unwrap().entries.len(), 2);
+        executor.settle_stop_notices(&root);
+        let waiting = journal.inbox_pending(0, 10).unwrap().entries;
+        assert_eq!(waiting.len(), 1);
+        assert!(waiting[0].question.get("stop").is_none());
+    }
 
     #[test]
     fn the_outline_of_a_card_reads_no_file_outside_the_project() {
