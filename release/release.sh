@@ -7,7 +7,7 @@
 # Usage: release/release.sh [--stable] [<rev>]   (default rev: origin/main; without --stable, a nightly,
 # prerelease on the `latest` channel)
 # With TMRW_BUILD_SSH (for example `ssh root@host`) and TMRW_BUILD_USER, the two musl builds run on that host
-# (rsync of the worktree and its web client, `su - $TMRW_BUILD_USER -c cargo zigbuild`, binaries copied back) and the
+# (rsync of the worktree, `pnpm install` and the web client build there, `su - $TMRW_BUILD_USER -c cargo zigbuild`, binaries copied back) and the
 # signing and the GitHub release stay here; TMRW_RELEASE_TARGETS (default `x86_64 aarch64`) narrows the targets.
 # The targets build in one cargo run at full parallelism, or one after the other when the build host has under 24 GiB
 # of memory (the two final rustc of the dist profile need about 2.5 + 5 GB); TMRW_RELEASE_SERIAL=1|0 forces the choice.
@@ -106,14 +106,12 @@ if [ "${TMRW_RELEASE_NICE:-0}" = 1 ]; then
   slow=(nice -n 19)
   jobs=(-j 6)
 fi
-"${slow[@]}" pnpm -C web/app install --frozen-lockfile
-"${slow[@]}" pnpm -C web/app build
-targets=()
-for arch in ${TMRW_RELEASE_TARGETS:-x86_64 aarch64}; do
-  targets+=(--target "$arch-unknown-linux-musl")
-done
 remote_ssh="${TMRW_BUILD_SSH:-}"
 remote_user="${TMRW_BUILD_USER:-sam}"
+if [ -z "$remote_ssh" ]; then
+  "${slow[@]}" pnpm -C web/app install --frozen-lockfile
+  "${slow[@]}" pnpm -C web/app build
+fi
 meminfo_gib="awk '/^MemTotal/ {print int(\$2/1048576)}' /proc/meminfo"
 if [ -n "$remote_ssh" ]; then
   host_dir="/home/$remote_user/build/src"
@@ -127,6 +125,8 @@ if [ -n "$remote_ssh" ]; then
   rsync -a -e "${remote_ssh%% *}" "$cargo_home/git/db" "$cargo_home/git/checkouts" \
     "${remote_ssh#* }:/home/$remote_user/.cargo/git/"
   $remote_ssh "chown -R $remote_user:$remote_user /home/$remote_user/build /home/$remote_user/.cargo/git"
+  # The web client is built on the host, after the sync: nothing heavy runs on this machine.
+  $remote_ssh "su - $remote_user -c 'cd build/src && pnpm -C web/app install --frozen-lockfile && pnpm -C web/app build'"
   build_mem_gib="$($remote_ssh "$meminfo_gib")"
 else
   build_mem_gib="$(eval "$meminfo_gib")"

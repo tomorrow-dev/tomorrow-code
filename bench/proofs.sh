@@ -7,6 +7,7 @@
 # The nightly runs it after a green guard and publishes the page when it changed (release/nightly.sh).
 #
 #   bench/proofs.sh              run the suites and write docs/proofs.md
+#   PROOFS_CONSOLE=skip          leave the console line « not run » (a host without a browser)
 #   bench/proofs.sh --no-run     write the page from the baseline and the matrix only (suites shown as not run)
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -44,7 +45,9 @@ if $run; then
 fi
 
 console="not run"
-if $run && command -v pnpm >/dev/null 2>&1; then
+if [ "${PROOFS_CONSOLE:-}" = skip ]; then
+  console="not run (no browser on the guard host)"
+elif $run && command -v pnpm >/dev/null 2>&1; then
   if flock /tmp/tmrw-bench.lock pnpm -C web/app e2e:errors >/dev/null 2>&1; then
     console="clean: no console message, exception, 4xx/5xx or lost request on any page"
   else

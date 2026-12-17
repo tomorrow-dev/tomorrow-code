@@ -6,25 +6,31 @@
 #        release/nightly.sh --acceptance   one pass, then the real acceptance (bench/acceptance.sh on the
 #                                      VPS; off by default, it spends model quota; it never blocks the release)
 #        release/nightly.sh install    writes and starts the timer
-# Environment: TMRW_GUARD_SSH   set (e.g. 'ssh root@100.124.123.77'): the guard and the `--features web` build run
-#                               on that VPS, the binary is fetched and the real web bench runs here (no test that
-#                               starts a daemon ever runs there). Unset: everything runs on this machine.
+# Environment: TMRW_GUARD_SSH   set (e.g. 'ssh root@100.124.123.77'): everything heavy runs on that VPS (guard, `--features
+#                               web` build, proofs); the tests that start a daemon are compiled there and run here,
+#                               like the real web bench and the dogfood, on the binaries fetched at the same absolute
+#                               paths. `install` copies it (and TMRW_BUILD_SSH) into the unit. Unset: all runs here.
 #              TMRW_GUARD_USER  the VPS user that owns the build (default sam)
 #              TMRW_NIGHTLY_DRY=1  proof only: ignores `red`, writes no `red` nor guard log, skips the release and
 #                               the proofs page; history lines end with « (dry) »
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-work="${TMRW_RELEASE_DIR:-$HOME/.cache/tmrw-release}"
+# Shared by the VPS and this machine: the paths compiled into the test binaries (CARGO_MANIFEST_DIR, CARGO_BIN_EXE_tmrw).
+vps_dir=/var/tmp/tmrw-nightly
+vps_src=$vps_dir/src
+vps_target=$vps_dir/target
+guard_ssh="${TMRW_GUARD_SSH:-}"
+work_default="$HOME/.cache/tmrw-release"
+[ -n "$guard_ssh" ] && work_default="$vps_src"
+work="${TMRW_RELEASE_DIR:-$work_default}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/tmrw-release"
 mkdir -p "$state"
 
-# The test targets of crates/tmrw that start a real daemon: they never run on the VPS (the daemon of its user).
+# The test targets of crates/tmrw that start a real daemon: compiled on the VPS, never run there (the daemon of its user).
 DAEMON_TESTS=(autopilot daemon delivery first_run incidents leftovers projects proof_capture restart terminal workflows)
-guard_ssh="${TMRW_GUARD_SSH:-}"
 guard_user="${TMRW_GUARD_USER:-sam}"
 dry="${TMRW_NIGHTLY_DRY:-}"
 sfx=; [ -n "$dry" ] && sfx=" (dry)"
-vps_dir=/var/tmp/tmrw-nightly
 
 acceptance=
 [ "${1:-}" = --acceptance ] && acceptance=1
@@ -48,6 +54,7 @@ Description=tmrw nightly: full guard, then a signed release when green
 Type=oneshot
 ExecStart=$root/release/nightly.sh
 Environment=PATH=$HOME/.cargo/bin:$HOME/.local/bin:$node_dir:$pnpm_dir:/usr/local/bin:/usr/bin:/bin
+$([ -n "$guard_ssh" ] && printf 'Environment="TMRW_GUARD_SSH=%s"\nEnvironment="TMRW_BUILD_SSH=%s"\nEnvironment=TMRW_RELEASE_NICE=1\n' "$guard_ssh" "${TMRW_BUILD_SSH:-$guard_ssh}")
 Nice=19
 IOSchedulingClass=idle
 EOF
@@ -122,10 +129,10 @@ heavy() {
 # Runs one stage ("guard" or "web") of the VPS build: its sources at $commit under $vps_dir, a target of its own.
 # The list of the daemon targets follows the stage name; the script is read by `bash -l` (fnm puts Node 22 on PATH).
 remote_stage() {
-  $guard_ssh "sudo -iu $guard_user bash -l -s -- $1 $commit ${DAEMON_TESTS[*]}" <<'REMOTE'
+  $guard_ssh "sudo -iu $guard_user bash -l -s -- $1 $commit $vps_dir ${DAEMON_TESTS[*]}" <<'REMOTE'
 set -euo pipefail
-stage=$1 commit=$2; shift 2
-dir=/var/tmp/tmrw-nightly src=/var/tmp/tmrw-nightly/src
+stage=$1 commit=$2 dir=$3; shift 3
+src=$dir/src
 mkdir -p "$dir"
 [ -d "$src/.git" ] || git clone -q https://github.com/tomorrow-dev/tomorrow-code.git "$src"
 cd "$src"
@@ -147,6 +154,17 @@ guard)
   nice -n 15 cargo test -p tmrw --features web "${safe[@]}" --no-fail-fast -- --test-threads=2
   nice -n 15 cargo test --workspace --doc -- --test-threads=2
   ;;
+daemon-tests)
+  # The daemon targets are only built: the paths of their executables go to stdout, the build output to stderr.
+  tests=()
+  for n in "$@"; do tests+=(--test "$n"); done
+  nice -n 15 cargo test -p tmrw --features web --no-run --message-format=json "${tests[@]}" |
+    grep -o '"executable":"[^"]*"' | cut -d'"' -f4 | sort -u
+  ;;
+proofs)
+  PROOFS_CONSOLE=skip nice -n 15 bench/proofs.sh >&2
+  cat docs/proofs.md
+  ;;
 web)
   pnpm -C web/app install --frozen-lockfile
   pnpm -C web/app build
@@ -159,21 +177,56 @@ REMOTE
 remote_guard() { remote_stage guard >"$state/guard.log" 2>&1; }
 remote_web_build() { remote_stage web >"$state/real.log" 2>&1; }
 
-# Brings the debug binary of the VPS here; refuses one that needs a newer glibc than this machine has.
-fetch_binary() {
-  local bin="$state/real/tmrw" need have
-  mkdir -p "$state/real"
-  scp -q "${guard_ssh#* }:$vps_dir/target/debug/tmrw" "$bin" || return 1
-  need="$(objdump -T "$bin" | grep -oE 'GLIBC_2\.[0-9]+' | sort -Vu | tail -1)"
+# The debug binary of the VPS, at the same path here (the test binaries have it compiled in).
+fetched_bin="$vps_target/debug/tmrw"
+
+# Refuses a binary of the VPS that needs a newer glibc than this machine has.
+check_glibc() {
+  local need have
+  need="$(objdump -T "$1" | grep -oE 'GLIBC_2\.[0-9]+' | sort -Vu | tail -1)"
   have="$(ldd --version | sed -n '1s/.* //p')"
   if [ -n "$need" ] && [ "$(printf '%s\n%s\n' "${need#GLIBC_}" "$have" | sort -V | tail -1)" != "$have" ]; then
-    echo "nightly: the VPS binary needs $need, this machine has glibc $have" >&2
+    echo "nightly: $1 needs $need, this machine has glibc $have" >&2
     return 1
   fi
 }
 
+# Copies the given files of the VPS to the same paths here, each one checked against the glibc of this machine.
+fetch_files() {
+  local f
+  for f in "$@"; do
+    mkdir -p "$(dirname "$f")"
+    rsync -aq -e "${guard_ssh%% *}" "${guard_ssh#* }:$f" "$f" && check_glibc "$f" || return 1
+  done
+}
+
+fetch_binary() { fetch_files "$fetched_bin"; }
+
+# The daemon targets, compiled on the VPS with the features of the web binary: their executables, one per line.
+remote_daemon_tests_build() { remote_stage daemon-tests 2>>"$state/guard.log"; }
+
+# The daemon targets run here, from the directory cargo gives them, one after the other, under the heavy lock.
+local_daemon_tests() {
+  local exe
+  for exe in "$@"; do
+    case $exe in "$fetched_bin") continue ;; esac
+    (cd "$vps_src/crates/tmrw" && heavy "$exe" --test-threads=2) || return $?
+  done
+}
+
+# The guard tests that start a daemon: built on the VPS, fetched, run here. Red when one fails.
+daemon_tests_guard() {
+  local exes
+  exes="$(remote_daemon_tests_build)" || return 1
+  [ -n "$exes" ] || { echo "nightly: no daemon test executable built" >&2; return 1; }
+  # shellcheck disable=SC2086
+  fetch_files $fetched_bin $exes || return 1
+  # shellcheck disable=SC2086
+  local_daemon_tests $exes
+}
+
 # The web against the real daemon, here, with the binary of the VPS (the front is embedded at its build).
-local_real() { (cd "$work/web/app" && heavy node e2e/real.ts --tmrw "$state/real/tmrw") ; }
+local_real() { (cd "$work/web/app" && heavy node e2e/real.ts --tmrw "$fetched_bin") ; }
 
 # The real web guard: a debug build with the front and a scripted model. Remote mode builds on the VPS and runs here.
 real_web_guard() {
@@ -188,7 +241,7 @@ real_web_guard() {
 # The fmt, clippy and tests guard, on the VPS or here.
 run_guard() {
   if [ -n "$guard_ssh" ]; then
-    remote_guard
+    remote_guard && { daemon_tests_guard >>"$state/guard.log" 2>&1; }
   else
     cargo fmt --all --check >"$state/guard.log" 2>&1 &&
       cargo clippy -j 6 --workspace --all-targets -- -D warnings >>"$state/guard.log" 2>&1 &&
@@ -196,14 +249,31 @@ run_guard() {
   fi
 }
 
+# Rewrites docs/proofs.md: on the VPS in remote mode (the page comes back by ssh, the console line stays « not run »).
+build_proofs() {
+  if [ -n "$guard_ssh" ]; then
+    remote_stage proofs >"$state/proofs.md" && cp "$state/proofs.md" docs/proofs.md
+  else
+    "$work/bench/proofs.sh"
+  fi
+}
+
 cd "$work"
 started="$(date -u +%FT%TZ)"
-if run_guard; then
+guard_status=0
+run_guard || guard_status=$?
+if [ "$guard_status" -eq 75 ]; then
+  echo "$started ${commit:0:8} guard postponed$sfx (memory)" >>"$state/history"
+  exit 0
+fi
+if [ "$guard_status" -eq 0 ]; then
   echo "$started ${commit:0:8} green$sfx" >>"$state/history"
   record_guard green
   # The autonomy dogfood (no network, no model): optional, it never blocks the release.
-  if [ -z "$dry" ] && [ -x "$work/target/debug/tmrw" ]; then
-    if TIMEOUT=300 "$work/bench/autonomy-dogfood.sh" "$work/target/debug/tmrw" >"$state/dogfood.log" 2>&1; then
+  guard_bin="$work/target/debug/tmrw"
+  [ -n "$guard_ssh" ] && guard_bin="$fetched_bin"
+  if [ -z "$dry" ] && [ -x "$guard_bin" ]; then
+    if { if [ -n "$guard_ssh" ]; then heavy env TIMEOUT=300 "$work/bench/autonomy-dogfood.sh" "$guard_bin"; else TIMEOUT=300 "$work/bench/autonomy-dogfood.sh" "$guard_bin"; fi; } >"$state/dogfood.log" 2>&1; then
       echo "$started ${commit:0:8} autonomy dogfood green" >>"$state/history"
     else
       echo "$started ${commit:0:8} autonomy dogfood red, see $state/dogfood.log" >>"$state/history"
@@ -219,7 +289,9 @@ if run_guard; then
   # The web finish guard (cut words, overlaps, contrast, raw keys): optional while its sev-3 findings are being
   # cleared, it never blocks the release. Once `--fail 3` stays green for three passes, drop `|| true` to block.
   if [ -d "$work/web/app" ] && command -v pnpm >/dev/null; then
-    if [ -n "$dry" ]; then :
+    if [ -n "$guard_ssh" ]; then
+      echo "$started ${commit:0:8} polish/shots not run (dq7f)$sfx" >>"$state/history"
+    elif [ -n "$dry" ]; then :
     elif (cd "$work/web/app" && pnpm install --frozen-lockfile >/dev/null 2>&1 &&
       flock /tmp/tmrw-bench.lock pnpm e2e:polish --out "$state/polish") >"$state/polish.log" 2>&1; then
       echo "$started ${commit:0:8} polish guard green" >>"$state/history"
@@ -228,7 +300,7 @@ if run_guard; then
     fi
     # The screenshot guard: the main pages against the committed base (e2e/shots-baseline); the diffs stay in
     # web/app/shots-diff of this checkout ($work/web/app/shots-diff). It never blocks the release: a wanted change is taken with `pnpm shots:update`.
-    if [ -n "$dry" ]; then :
+    if [ -n "$guard_ssh" ] || [ -n "$dry" ]; then :
     elif (cd "$work/web/app" && flock /tmp/tmrw-bench.lock pnpm shots:check) >"$state/shots.log" 2>&1; then
       echo "$started ${commit:0:8} shots guard green" >>"$state/history"
     else
@@ -247,7 +319,7 @@ if run_guard; then
   [ -n "$dry" ] && exit 0
   "$root/release/release.sh" "$commit"
   # The Proofs page of the README is rewritten from this green run; a failure here never undoes the release.
-  if "$work/bench/proofs.sh" >>"$state/guard.log" 2>&1 && ! git diff --quiet -- docs/proofs.md; then
+  if build_proofs >>"$state/guard.log" 2>&1 && ! git diff --quiet -- docs/proofs.md; then
     git add docs/proofs.md
     git -c user.name=tmrw-nightly -c user.email=nightly@localhost commit -qm "docs: proofs page rewritten by the nightly guard on ${commit:0:8}" &&
       git fetch -q origin && git rebase -q origin/main && git push -q origin HEAD:main ||
