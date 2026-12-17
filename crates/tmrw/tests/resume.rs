@@ -171,10 +171,26 @@ fn text_reply(text: &str) -> Reply {
 struct Env {
     dir: tempfile::TempDir,
     server: Server,
+    /// The directory the runs start in: `work`, or `home` for the user's home folder.
+    cwd: &'static str,
 }
 
 impl Env {
     fn new(replies: Vec<Reply>) -> Self {
+        Self::with(|_| replies)
+    }
+
+    /// An environment whose replies name paths of its work directory.
+    fn with(replies: impl FnOnce(&std::path::Path) -> Vec<Reply>) -> Self {
+        Self::in_dir("work", replies)
+    }
+
+    /// An environment whose runs start in the home folder, the replies naming paths of it.
+    fn home(replies: impl FnOnce(&std::path::Path) -> Vec<Reply>) -> Self {
+        Self::in_dir("home", replies)
+    }
+
+    fn in_dir(cwd: &'static str, replies: impl FnOnce(&std::path::Path) -> Vec<Reply>) -> Self {
         let dir = tempfile::tempdir().unwrap();
         for sub in ["work", "home"] {
             std::fs::create_dir(dir.path().join(sub)).unwrap();
@@ -186,14 +202,16 @@ impl Env {
             json!({ "anthropic": { "type": "api", "key": "sk-ant-test" } }).to_string(),
         )
         .unwrap();
+        let start = dir.path().join(cwd).canonicalize().unwrap();
         Self {
+            server: Server::start(replies(&start)),
             dir,
-            server: Server::start(replies),
+            cwd,
         }
     }
 
     fn work(&self) -> PathBuf {
-        self.dir.path().join("work").canonicalize().unwrap()
+        self.dir.path().join(self.cwd).canonicalize().unwrap()
     }
 
     fn journal(&self) -> Journal {
@@ -516,4 +534,275 @@ fn a_run_killed_during_a_subagent_keeps_its_transcript_and_no_end_for_it() {
         "the subagent's own calls stay its own"
     );
     assert_eq!(env.journal().subagent_end(&kid).unwrap(), None);
+}
+
+/// A run that reads `stream-json` on stdin, with the files snapshotted for `rewind_files`.
+struct Streamed {
+    child: Child,
+    stdin: Option<std::process::ChildStdin>,
+    lines: std::sync::mpsc::Receiver<Value>,
+    stderr: PathBuf,
+}
+
+impl Streamed {
+    fn start(env: &Env, args: &[&str]) -> Self {
+        let mut child = env
+            .command(&[
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+            ])
+            .args(args)
+            .env("CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(std::fs::File::create(env.dir.path().join("stderr")).unwrap())
+            .spawn()
+            .unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let (sender, lines) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            use std::io::BufRead;
+            for line in std::io::BufReader::new(stdout).lines() {
+                let Ok(line) = line else { break };
+                if let Ok(value) = serde_json::from_str(&line) {
+                    let _ = sender.send(value);
+                }
+            }
+        });
+        Self {
+            stdin: child.stdin.take(),
+            child,
+            lines,
+            stderr: env.dir.path().join("stderr"),
+        }
+    }
+
+    fn send(&mut self, line: Value) {
+        let stdin = self.stdin.as_mut().unwrap();
+        writeln!(stdin, "{line}").unwrap();
+        stdin.flush().unwrap();
+    }
+
+    /// The first line of stdout `wanted` takes, the ones before it skipped.
+    fn until(&self, wanted: impl Fn(&Value) -> bool) -> Value {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let line = self.lines.recv_timeout(left).unwrap_or_else(|_| {
+                panic!(
+                    "no such line; stderr: {}",
+                    std::fs::read_to_string(&self.stderr).unwrap()
+                )
+            });
+            if wanted(&line) {
+                return line;
+            }
+        }
+    }
+
+    fn finish(mut self) {
+        drop(self.stdin.take());
+        assert!(self.child.wait().unwrap().success());
+    }
+}
+
+#[test]
+fn a_resumed_interrupted_session_rewinds_the_files_and_keeps_its_history() {
+    let env = Env::with(|work| {
+        vec![
+            tool_use_reply("toolu_killed", "sleep 20"),
+            call_reply(
+                "toolu_write",
+                "Write",
+                json!({ "file_path": work.join("created.txt"), "content": "created\n" }),
+            ),
+            tool_use_reply("toolu_edit", "printf 'after\\n' > kept.txt"),
+            text_reply("Done."),
+        ]
+    });
+    std::fs::write(env.work().join("kept.txt"), "before\n").unwrap();
+    let child = env.spawn(&["start the wait", "--allowedTools", "Bash"]);
+    env.server.wait_for_requests(1);
+    wait_until(|| {
+        env.journal()
+            .latest_session(&env.work().to_string_lossy())
+            .unwrap()
+            .is_some_and(|session| env.journal().messages(&session).unwrap().len() == 4)
+    });
+    std::thread::sleep(Duration::from_millis(500));
+    kill(child);
+    let session = env.session();
+
+    let created = env.work().join("created.txt");
+    let mut run = Streamed::start(
+        &env,
+        &[
+            "--continue",
+            "--allowedTools",
+            "Bash,Write",
+            "--permission-mode",
+            "acceptEdits",
+        ],
+    );
+    run.send(json!({
+        "type": "user", "uuid": "msg-change",
+        "message": { "role": "user", "content": "change the files" },
+    }));
+    let result = run.until(|line| line["type"] == "result");
+    assert_eq!(result["result"], "Done.", "{result}");
+    assert!(
+        result["duration_ms"].as_u64().unwrap() < 5000,
+        "no snapshot holds a tool for long: {result}"
+    );
+    assert_eq!(result["session_id"], session.as_str());
+    assert_eq!(
+        std::fs::read_to_string(env.work().join("kept.txt")).unwrap(),
+        "after\n"
+    );
+    assert!(created.exists());
+    let before = env.journal().messages(&session).unwrap().len();
+
+    let started = Instant::now();
+    run.send(json!({
+        "type": "control_request", "request_id": "rewind-1",
+        "request": { "subtype": "rewind_files", "user_message_id": "msg-change" },
+    }));
+    let answer = run.until(|line| line["response"]["request_id"] == "rewind-1");
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "the rewind never blocks"
+    );
+    assert_eq!(answer["response"]["subtype"], "success", "{answer}");
+    assert_eq!(
+        answer["response"]["response"]["canRewind"], true,
+        "{answer}"
+    );
+    run.finish();
+
+    assert_eq!(
+        std::fs::read_to_string(env.work().join("kept.txt")).unwrap(),
+        "before\n",
+        "the file changed by the tool is put back"
+    );
+    assert!(!created.exists(), "the file the tool created is gone");
+    // The files go back, the conversation stays: every message of both runs is still journaled.
+    let journal = env.journal();
+    assert_eq!(journal.messages(&session).unwrap().len(), before);
+    let ids = journal
+        .messages(&session)
+        .unwrap()
+        .iter()
+        .flat_map(|row| parsed(row).content)
+        .filter_map(|block| match block {
+            ContentBlock::ToolUse { id, .. } => Some(id),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(ids, ["toolu_killed", "toolu_write", "toolu_edit"]);
+}
+
+#[test]
+fn a_fork_keeps_the_history_and_leaves_the_resumed_session_as_it_was() {
+    let env = Env::new(vec![
+        tool_use_reply("toolu_edit", "printf 'changed\\n' > file.txt"),
+        text_reply("Changed."),
+        text_reply("Forked."),
+        text_reply("Original."),
+    ]);
+    let first = env.run(&[
+        "change the file",
+        "--allowedTools",
+        "Bash",
+        "--permission-mode",
+        "acceptEdits",
+    ]);
+    assert_eq!(first["result"], "Changed.");
+    let told = env.server.requests()[1]["messages"].to_string();
+    let session = first["session_id"].as_str().unwrap().to_owned();
+    let journaled = env.journal().messages(&session).unwrap().len();
+
+    let fork = env.run(&["in the branch", "--resume", &session, "--fork-session"]);
+    assert_eq!(fork["result"], "Forked.");
+    let branch = fork["session_id"].as_str().unwrap().to_owned();
+    assert_ne!(branch, session, "the branch has an id of its own");
+    let forked = env.server.requests()[2]["messages"].to_string();
+    assert!(forked.contains("toolu_edit"), "{forked}");
+    assert!(forked.contains("change the file") && forked.contains("in the branch"));
+
+    let journal = env.journal();
+    assert_eq!(
+        journal.forked_from(&branch).unwrap().as_deref(),
+        Some(session.as_str())
+    );
+    assert_eq!(
+        journal.messages(&session).unwrap().len(),
+        journaled,
+        "the branch writes nothing into the session it came from"
+    );
+    assert_eq!(
+        std::fs::read_to_string(env.work().join("file.txt")).unwrap_or_default(),
+        "changed\n",
+        "a fork leaves the files alone; the tool was told {told}"
+    );
+
+    let back = env.run(&["in the original", "--resume", &session]);
+    assert_eq!(back["result"], "Original.");
+    assert_eq!(back["session_id"], session.as_str());
+    let original = env.server.requests()[3]["messages"].to_string();
+    assert!(original.contains("toolu_edit") && original.contains("in the original"));
+    assert!(
+        !original.contains("in the branch"),
+        "the branch stays out of the original"
+    );
+}
+
+#[test]
+fn a_session_in_the_home_folder_says_the_files_cannot_be_rewound() {
+    let env = Env::home(|home| {
+        vec![
+            call_reply(
+                "toolu_write",
+                "Write",
+                json!({ "file_path": home.join("written.txt"), "content": "written\n" }),
+            ),
+            text_reply("Done."),
+        ]
+    });
+    let mut run = Streamed::start(
+        &env,
+        &[
+            "--allowedTools",
+            "Write",
+            "--permission-mode",
+            "acceptEdits",
+        ],
+    );
+    run.send(json!({
+        "type": "user", "uuid": "msg-write",
+        "message": { "role": "user", "content": "write the file" },
+    }));
+    let result = run.until(|line| line["type"] == "result");
+    assert_eq!(result["result"], "Done.", "{result}");
+
+    let started = Instant::now();
+    run.send(json!({
+        "type": "control_request", "request_id": "rewind-1",
+        "request": { "subtype": "rewind_files", "user_message_id": "msg-write" },
+    }));
+    let answer = run.until(|line| line["response"]["request_id"] == "rewind-1");
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "the answer never blocks"
+    );
+    let body = &answer["response"]["response"];
+    assert_eq!(body["canRewind"], false, "{answer}");
+    assert!(
+        body["error"].as_str().unwrap_or_default().contains("home directory"),
+        "{answer}"
+    );
+    run.finish();
+    assert!(env.work().join("written.txt").exists());
 }
