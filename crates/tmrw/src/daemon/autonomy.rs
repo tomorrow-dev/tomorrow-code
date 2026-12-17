@@ -2930,7 +2930,10 @@ impl Executor {
         }
         for name in crate::skills_proposed::keep_safe(root) {
             let notice = tmrw_web_types::Phrase::new("daemon.skill_kept").with(&name);
-            self.record_notice(root, json!({"notice": String::from(notice), "undo_skill": name}));
+            self.record_notice(
+                root,
+                json!({"notice": String::from(notice), "undo_skill": name}),
+            );
         }
     }
 
@@ -2948,7 +2951,11 @@ impl Executor {
             for entry in page.entries {
                 if entry.kind == InboxKind::Notice
                     && entry.project == project
-                    && entry.question.get("stop").and_then(serde_json::Value::as_bool) == Some(true)
+                    && entry
+                        .question
+                        .get("stop")
+                        .and_then(serde_json::Value::as_bool)
+                        == Some(true)
                 {
                     let _ = journal.record_inbox(&InboxEntry {
                         state: InboxState::Cancelled,

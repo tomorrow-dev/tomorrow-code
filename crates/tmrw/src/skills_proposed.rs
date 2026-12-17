@@ -59,9 +59,10 @@ pub fn proposed(root: &Path) -> Vec<Proposed> {
         .filter_map(|entry| {
             let name = entry.file_name().to_str()?.to_owned();
             let text = std::fs::read_to_string(entry.path().join("SKILL.md")).ok()?;
-            let only_skill = std::fs::read_dir(entry.path()).ok()?.flatten().all(|file| {
-                matches!(file.file_name().to_str(), Some("SKILL.md" | ORIGIN))
-            });
+            let only_skill = std::fs::read_dir(entry.path())
+                .ok()?
+                .flatten()
+                .all(|file| matches!(file.file_name().to_str(), Some("SKILL.md" | ORIGIN)));
             let origin = std::fs::read_to_string(entry.path().join(ORIGIN))
                 .ok()
                 .map(|id| id.trim().to_owned())
