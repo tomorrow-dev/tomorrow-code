@@ -1259,6 +1259,27 @@ fn the_last_model_of_a_session_is_its_last_call() {
     );
 }
 
+#[test]
+fn last_model_in_tree_follows_the_subagents_of_a_session_that_never_called() {
+    let dir = tempfile::tempdir().unwrap();
+    let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+    let usage = tmrw_provider::Usage::default();
+    journal.open_child_session("c1", "p", "/w").unwrap();
+    journal.open_child_session("c2", "p", "/w").unwrap();
+    journal.record_turn_usage("c1", "demo/a", &usage).unwrap();
+    journal.record_turn_usage("c2", "demo/b", &usage).unwrap();
+    assert_eq!(
+        journal.last_model_in_tree("p").unwrap().as_deref(),
+        Some("demo/b")
+    );
+    journal.record_turn_usage("p", "demo/own", &usage).unwrap();
+    assert_eq!(
+        journal.last_model_in_tree("p").unwrap().as_deref(),
+        Some("demo/own")
+    );
+    assert_eq!(journal.last_model_in_tree("zz").unwrap(), None);
+}
+
 #[tokio::test]
 async fn the_inbox_keeps_every_version_and_reads_where_each_decision_stands() {
     use std::sync::Arc;

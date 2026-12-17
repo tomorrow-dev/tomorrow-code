@@ -309,6 +309,25 @@ impl Journal {
             .optional()?)
     }
 
+    /// The model of the last call `session_id` or any subagent below it made: what a session
+    /// that never calls the model itself (a workflow) shows.
+    pub fn last_model_in_tree(&self, session_id: &str) -> Result<Option<String>, Error> {
+        use rusqlite::OptionalExtension;
+        Ok(self
+            .conn
+            .prepare_cached(
+                "WITH RECURSIVE tree(id) AS (
+                     SELECT ?1
+                     UNION
+                     SELECT s.id FROM sessions s JOIN tree t ON s.parent_id = t.id
+                 )
+                 SELECT model FROM turn_usage WHERE session_id IN (SELECT id FROM tree)
+                 ORDER BY seq DESC LIMIT 1",
+            )?
+            .query_row([session_id], |row| row.get(0))
+            .optional()?)
+    }
+
     /// The sessions linked to the ticket `reference` of `source`, oldest link first.
     pub fn ticket_sessions(
         &self,

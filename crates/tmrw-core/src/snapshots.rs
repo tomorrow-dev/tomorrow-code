@@ -81,7 +81,11 @@ mod display_tests {
             message: "/h holds the home directory, not a project".into(),
         };
         assert!(failed.to_string().contains("home directory"));
-        assert!(SnapshotError::Unavailable.to_string().contains("keeps no snapshots"));
+        assert!(
+            SnapshotError::Unavailable
+                .to_string()
+                .contains("keeps no snapshots")
+        );
     }
 }
 

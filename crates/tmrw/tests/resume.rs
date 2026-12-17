@@ -800,7 +800,10 @@ fn a_session_in_the_home_folder_says_the_files_cannot_be_rewound() {
     let body = &answer["response"]["response"];
     assert_eq!(body["canRewind"], false, "{answer}");
     assert!(
-        body["error"].as_str().unwrap_or_default().contains("home directory"),
+        body["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("home directory"),
         "{answer}"
     );
     run.finish();

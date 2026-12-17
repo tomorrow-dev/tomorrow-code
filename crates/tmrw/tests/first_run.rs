@@ -229,7 +229,10 @@ fn the_first_answer_on_a_blank_machine_comes_within_five_seconds() {
     assert!(!env.data().join("journal.db").exists());
     let (output, first) = env.prompt(&env.home().join("work/proj"));
     ok(&output);
-    assert!(first < Duration::from_secs(5), "first request after {first:?}");
+    assert!(
+        first < Duration::from_secs(5),
+        "first request after {first:?}"
+    );
     let answer: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(answer["result"], "pong");
 }
@@ -265,7 +268,11 @@ fn a_session_in_home_snapshots_nothing() {
     let start = Instant::now();
     let (output, _) = env.prompt(&home);
     ok(&output);
-    assert!(start.elapsed() < Duration::from_secs(5), "took {:?}", start.elapsed());
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "took {:?}",
+        start.elapsed()
+    );
     let prefix = format!("{}-", home.file_name().unwrap().to_string_lossy());
     assert!(
         shadow_repos(&env.data(), &prefix, 3).is_empty(),
@@ -280,9 +287,9 @@ fn shadow_repos(dir: &Path, prefix: &str, depth: usize) -> Vec<PathBuf> {
     };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let hex = name.strip_prefix(prefix).filter(|rest| {
-            rest.len() == 16 && rest.chars().all(|c| c.is_ascii_hexdigit())
-        });
+        let hex = name
+            .strip_prefix(prefix)
+            .filter(|rest| rest.len() == 16 && rest.chars().all(|c| c.is_ascii_hexdigit()));
         if hex.is_some() {
             found.push(entry.path());
         }

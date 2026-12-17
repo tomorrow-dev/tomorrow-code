@@ -4345,7 +4345,7 @@ fn title_of(card: &Card) -> String {
     }
     let ticket = ticket_of(&card.args).unwrap_or_default();
     let Some((root, id)) = super::pilot::tracked_item(&ticket) else {
-        return String::new();
+        return workflow_title(&card.args).unwrap_or_default();
     };
     tmrw_work::TrackedStore::open(Path::new(root))
         .items()
@@ -4353,6 +4353,20 @@ fn title_of(card: &Card) -> String {
         .and_then(|items| items.into_iter().find(|item| item.id == id))
         .map(|item| item.title)
         .unwrap_or_default()
+}
+
+/// The title of a workflow session: its script without extension, or the registered workflow's name.
+fn workflow_title(args: &[String]) -> Option<String> {
+    if args.first().map(String::as_str) != Some("workflow") {
+        return None;
+    }
+    let target = args.get(1).filter(|arg| !arg.starts_with('-'))?;
+    let name = if target.contains('/') || target.contains('.') {
+        Path::new(target).file_stem()?.to_str()?
+    } else {
+        target
+    };
+    Some(name.to_owned())
 }
 
 /// Whether the session was given a name: not none, nor its id (`c9bf5cfe`), which a session of
@@ -5614,12 +5628,12 @@ fn page(card: &Card, journal: &Path) -> SessionProjection {
         .ok()
         .map(|journal| Journaled::of(&journal, &card.id))
         .unwrap_or_default();
-    if messages.is_empty() {
-        return SessionProjection::new(identity).on_branch(branch_of(&card.cwd));
-    }
     let called = last_model(journal, &card.id);
     if !called.is_empty() {
         identity.model = called;
+    }
+    if messages.is_empty() {
+        return SessionProjection::new(identity).on_branch(branch_of(&card.cwd));
     }
     SessionProjection::replay_noticing(identity, &messages, false, &stops)
         .on_branch(branch_of(&card.cwd))
@@ -5735,7 +5749,11 @@ fn archived_page(path: &Path, id: &str) -> Option<SessionProjection> {
         title,
         project: String::new(),
         account: String::new(),
-        model: journal.last_model(id).ok().flatten().unwrap_or_default(),
+        model: journal
+            .last_model_in_tree(id)
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         host: String::new(),
         worktree: String::new(),
         journal: String::new(),
@@ -5764,7 +5782,7 @@ fn started_model(args: &[String], settings: &crate::model_settings::ModelSetting
 fn last_model(journal: &Path, id: &str) -> String {
     tmrw_store::Journal::open(journal)
         .ok()
-        .and_then(|journal| journal.last_model(id).ok().flatten())
+        .and_then(|journal| journal.last_model_in_tree(id).ok().flatten())
         .unwrap_or_default()
 }
 
@@ -5841,6 +5859,21 @@ fn quiet_hours() -> Option<QuietHours> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn workflow_title_names_the_script() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            super::workflow_title(&args(&["workflow", "flow.js", "--permission-mode=x"]))
+                .as_deref(),
+            Some("flow")
+        );
+        assert_eq!(
+            super::workflow_title(&args(&["workflow", "review"])).as_deref(),
+            Some("review")
+        );
+        assert_eq!(super::workflow_title(&args(&["-p", "hi"])), None);
+    }
+
     #[test]
     fn rewind_takes_the_time_of_the_chosen_prompt() {
         let times = [100, 200, 300];
