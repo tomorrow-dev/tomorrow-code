@@ -175,8 +175,9 @@ export const fr = {
   "palette.empty": "Aucun résultat",
   "palette.pair": "Appairer un appareil",
   "palette.pair_hint": "QR code",
-  "pair.invalid": "Lien d'appairage invalide ou expiré. Lance `tmrw web` pour en obtenir un nouveau.",
-  "pair.unpaired": "Appareil non appairé. Lance `tmrw web` pour ouvrir un lien d'appairage.",
+  "pair.invalid":
+    "Lien d'appairage invalide ou expiré. Sur l'ordinateur, lance `tmrw web pair`, ou ouvre Réglages › Système › Appairer un appareil depuis un appareil déjà appairé.",
+  "pair.unpaired": "Appareil non appairé. Sur l'ordinateur, lance `tmrw web pair` et scanne le code.",
   "palette.peers": "Pairs",
   "palette.message_to": "Message à {name}",
   "palette.message_placeholder": "Message pour {name}…",
