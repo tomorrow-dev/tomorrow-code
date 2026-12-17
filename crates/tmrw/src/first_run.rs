@@ -98,6 +98,13 @@ impl ProjectStart {
             .collect())
     }
 
+    /// Proposes for `goal` and approves at once; rends the titles and the count approved.
+    pub(crate) fn propose_and_accept(&self, goal: &str) -> Result<(Vec<String>, usize), String> {
+        let titles = self.propose(Some(goal))?;
+        let accepted = self.accept()?;
+        Ok((titles, accepted))
+    }
+
     /// Approves every proposed item.
     pub(crate) fn accept(&self) -> Result<usize, String> {
         TrackedStore::open(&self.root)

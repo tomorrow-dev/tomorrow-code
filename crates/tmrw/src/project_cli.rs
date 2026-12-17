@@ -58,7 +58,7 @@ enum ProjectCommand {
     /// List the projects by group
     List,
     /// Propose a draft roadmap of the current project from its repository and GOAL; `--accept`
-    /// approves the proposed items
+    /// approves the proposed items (with a GOAL, proposes and approves in one call)
     Goal {
         text: Vec<String>,
         #[arg(long)]
@@ -193,12 +193,20 @@ impl ProjectCommand {
                 let root =
                     crate::projects::Checkout::root_of(cwd).unwrap_or_else(|| cwd.to_path_buf());
                 let start = crate::first_run::ProjectStart::new(&root);
-                if accept {
+                let goal = text.join(" ");
+                if accept && goal.trim().is_empty() {
                     let accepted = start.accept()?;
                     let _ = writeln!(out, "Accepted {accepted} items");
                     return Ok(());
                 }
-                let goal = text.join(" ");
+                if accept {
+                    let (titles, accepted) = start.propose_and_accept(&goal)?;
+                    for title in &titles {
+                        let _ = writeln!(out, "  · {title}");
+                    }
+                    let _ = writeln!(out, "Accepted {accepted} items");
+                    return Ok(());
+                }
                 let titles = start.propose(Some(&goal))?;
                 if titles.is_empty() {
                     let _ = writeln!(out, "{}", tmrw_work::Proposal::QUESTION);
@@ -607,6 +615,28 @@ mod tests {
                 .iter()
                 .all(|(_, s)| *s == tmrw_work::Status::Todo)
         );
+    }
+
+    #[test]
+    fn a_project_goal_with_accept_proposes_and_accepts_in_one_call() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("README.md"), "- [ ] pay\n").unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let file = RegistryFile::new(
+            &home.path().join("data"),
+            Folders::new(home.path().to_path_buf(), None, vec![]),
+        );
+        let said = run(
+            &file,
+            &Fake::default(),
+            dir.path(),
+            &["goal", "ship", "the", "shop", "--accept"],
+        )
+        .unwrap();
+        assert!(said.contains("Accepted 2 items"), "{said}");
+        let items = tmrw_work::TrackedStore::open(dir.path()).items().unwrap();
+        assert_eq!(items.len(), 2);
+        assert!(items.iter().all(|i| i.status == tmrw_work::Status::Todo));
     }
 
     #[test]
