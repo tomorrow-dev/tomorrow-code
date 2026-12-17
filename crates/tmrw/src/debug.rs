@@ -19,12 +19,21 @@ pub struct Debug {
     cwd: PathBuf,
     dirs: Dirs,
     home: Option<PathBuf>,
+    claude: Option<PathBuf>,
 }
 
 impl Debug {
     pub fn new(cwd: PathBuf, dirs: Dirs) -> Self {
         let home = std::env::var_os("HOME").map(PathBuf::from);
-        Self { cwd, dirs, home }
+        let claude = std::env::var_os("CLAUDE_CONFIG_DIR")
+            .map(PathBuf::from)
+            .or_else(|| home.as_ref().map(|home| home.join(".claude")));
+        Self {
+            cwd,
+            dirs,
+            home,
+            claude,
+        }
     }
 
     /// Prints the report of `command`.
@@ -131,13 +140,10 @@ impl Debug {
 
     /// The language servers of the plugins, and whether the program of each is found.
     fn lsp(&self, out: &mut impl Write) -> std::io::Result<()> {
-        let claude = std::env::var_os("CLAUDE_CONFIG_DIR")
-            .map(PathBuf::from)
-            .or_else(|| self.home.as_ref().map(|home| home.join(".claude")));
         let mut warnings = Vec::new();
         let servers = crate::session::plugin_lsp_servers(
             &self.cwd,
-            claude.as_deref(),
+            self.claude.as_deref(),
             self.dirs.config(),
             &mut warnings,
         );
@@ -205,7 +211,16 @@ impl Debug {
     }
 
     fn skill(&self, out: &mut impl Write) -> std::io::Result<()> {
-        let skills = Skills::load(&ExtensionRoots::new(&self.cwd, &self.user_dirs()));
+        let mut roots = ExtensionRoots::new(&self.cwd, &self.user_dirs());
+        if let Some(claude) = &self.claude {
+            let root = tmrw_config::project_root(&self.cwd, self.home.as_deref());
+            roots = roots.with_plugins(crate::session::plugin_parts(
+                &root,
+                claude,
+                self.dirs.config(),
+            ));
+        }
+        let skills = Skills::load(&roots);
         for def in skills.iter() {
             let origin = if def.is_bundled() {
                 "bundled".into()
@@ -282,5 +297,72 @@ fn merge(base: &mut Value, over: Value) {
             }
         }
         (base, over) => *base = over,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn copy(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap().flatten() {
+            let target = to.join(entry.file_name());
+            if entry.path().is_dir() {
+                copy(&entry.path(), &target);
+            } else {
+                std::fs::copy(entry.path(), target).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn skill_lists_the_skills_of_installed_plugins() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path().canonicalize().unwrap();
+        let plugin = home.join("plugin");
+        copy(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/plugins/senior-mode"),
+            &plugin,
+        );
+        let claude = home.join(".claude");
+        std::fs::create_dir_all(claude.join("plugins")).unwrap();
+        let installed = serde_json::json!({"version": 2, "plugins": {"senior-mode@senior-mode": [
+            {"scope": "user", "installPath": plugin, "version": "1.0.0"}]}});
+        std::fs::write(
+            claude.join("plugins/installed_plugins.json"),
+            installed.to_string(),
+        )
+        .unwrap();
+        std::fs::write(
+            claude.join("plugins/known_marketplaces.json"),
+            r#"{"senior-mode":{"source":{"source":"github","repo":"Sycatle/senior-mode"}}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            claude.join("settings.json"),
+            r#"{"enabledPlugins":{"senior-mode@senior-mode":true}}"#,
+        )
+        .unwrap();
+        let work = home.join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        let vars = std::collections::HashMap::from([(
+            "HOME".to_owned(),
+            home.display().to_string(),
+        )]);
+        let debug = Debug {
+            cwd: work,
+            dirs: Dirs::from_vars(&vars).unwrap(),
+            home: Some(home.clone()),
+            claude: Some(claude),
+        };
+        let mut out = Vec::new();
+        debug.skill(&mut out).unwrap();
+        let out = String::from_utf8(out).unwrap();
+        let expected = format!(
+            "senior-mode:verify: {}",
+            plugin.join("skills/verify/SKILL.md").display()
+        );
+        assert!(out.contains(&expected), "{out}");
     }
 }
