@@ -12,9 +12,13 @@
 //    premier rendu (le contenu de `main` ou du fil de session est là en moins de `FIRST_RENDER_MS`).
 // 3. Capacité (parcours 24) : quotas de l'abonnement lus des en-têtes Anthropic, dépense de la semaine, dépense d'un
 //    ticket avec ses sous-agents, l'endpoint jamais imputé au compte de l'abonnement.
+// 4. Notifications et décisions (parcours 25) : une notification par fait, rien dans « À toi » qui n'ait plus d'objet,
+//    les mêmes comptes partout, une réponse du bouton, un skill appris gardé.
 // Usage : node e2e/real.ts [--tmrw target/debug/tmrw (défaut : $TMRW_BIN)] [--chrome google-chrome]
 // KEEP=1 garde la machine jetable, VERBOSE=1 date chaque étape.
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { connect, createServer, type Socket } from "node:net";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { CapacityReport } from "../src/gen/CapacityReport.ts";
 import { bench, type Page, sleep } from "./cdp.ts";
@@ -588,6 +592,185 @@ async function pages(page: Page): Promise<string[]> {
   return problems;
 }
 
+/** Parcours 25: one notice per fact, no decision without an object in « À toi », the same count everywhere. */
+async function decisions(page: Page, world: World): Promise<string[]> {
+  const problems: string[] = [];
+  const check = (ok: boolean, what: string) => {
+    if (!ok) problems.push(`décisions : ${what}`);
+  };
+  const eventually = async (what: string, want: () => boolean | Promise<boolean>) => {
+    try {
+      await until(what, async () => want(), 15_000);
+    } catch (e) {
+      problems.push(`décisions : ${(e as Error).message}`);
+    }
+  };
+  const text = (selector: string) =>
+    page.eval<string>(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ''`);
+  const count = async (selector: string) => Number(/\d+/.exec(await text(selector))?.[0] ?? "0");
+  const item = (title: string) => {
+    const id = /proposed (\w+)|\b(\w{4}):/.exec(
+      world.tmrw("--no-daemon", "backlog", "add", title, "--body", "x"),
+    );
+    const handle = id?.[1] ?? id?.[2] ?? "";
+    world.tmrw("--no-daemon", "backlog", "triage", handle, "accept");
+    return handle;
+  };
+  const mission = (id: string) => `tracked:${world.project}#item:${id}`;
+  const ask = (options: string[]) => ({
+    questions: [{ question: "Choisir ?", options: options.map((label) => ({ label })) }],
+  });
+
+  step("décisions : semis");
+  const finished = item("Ticket fini");
+  world.editBacklogFile(finished, (t) => t.replace(/^status: .*$/m, "status: done"));
+  const live = item("Ticket vivant");
+  const t0 = Date.now();
+  world.seedDecision({ id: "q1", kind: "question", question: ask(["A (Recommended)", "B"]) });
+  world.seedDecision({
+    id: "qlive",
+    kind: "question",
+    question: { mission: mission(live), ...ask(["A", "B"]) },
+  });
+  world.seedDecision({
+    id: "fdone",
+    kind: "framing",
+    question: { mission: mission(finished), ...ask(["Oui", "Non"]) },
+    recommendation: "Oui",
+  });
+  world.seedDecision({
+    id: "mgone",
+    kind: "merge",
+    question: { subject: "Disparu", mission: mission("zzzz") },
+  });
+  const notice = { mission: mission(live), notice: "La livraison a échoué" };
+  world.seedDecision({ id: "n_old", kind: "notice", question: notice, createdAt: t0 - 1000 });
+  world.seedDecision({ id: "n_new", kind: "notice", question: notice, createdAt: t0 });
+  const skill = join(world.project, ".tmrw/skills-proposed/steps");
+  mkdirSync(skill, { recursive: true });
+  writeFileSync(
+    join(skill, "SKILL.md"),
+    "---\nname: steps\ndescription: Rejouer les étapes du banc\nallowed-tools: Bash\n---\nCorps.\n",
+  );
+  writeFileSync(join(skill, "ORIGIN"), `${live}\n`);
+
+  step("décisions : le journal range ce qui n'a plus d'objet");
+  await eventually("fdone réglé, mgone et n_old annulés, n_new en attente", () => {
+    const s = world.decisionStates();
+    return (
+      s.fdone === "settled" && s.mgone === "cancelled" && s.n_old === "cancelled" && s.n_new === "pending"
+    );
+  });
+  const states = world.decisionStates();
+  check(states.fdone === "settled", `fdone ${states.fdone}, attendu settled`);
+  check(states.mgone === "cancelled", `mgone ${states.mgone}, attendu cancelled`);
+  check(states.n_old === "cancelled", `n_old ${states.n_old}, attendu cancelled`);
+  check(states.n_new === "pending", `n_new ${states.n_new}, attendu pending`);
+  check(
+    !world.pendingNotices().some((n) => n.includes("a question waits for you")),
+    "une notice d'arrêt « a question waits for you » reste dans le journal",
+  );
+
+  step("décisions : les mêmes comptes partout");
+  const counts = async () => {
+    await page.open("/");
+    await page.settle();
+    const home = await count(".hm-you h2");
+    const rail = await page.eval<number>(
+      "Number(/\\d+/.exec([...document.querySelectorAll('.count')][0]?.innerText ?? '')?.[0] ?? 0)",
+    );
+    await page.open("/work");
+    await page.settle();
+    const work = await count(".wk-yours-t .muted");
+    return { home, rail, work };
+  };
+  await eventually("3 décisions à l'Accueil, au rail et dans Travail", async () => {
+    const c = await counts();
+    return c.home === 3 && c.rail === 3 && c.work === 3;
+  });
+  const c = await counts();
+  check(
+    c.home === 3 && c.rail === 3 && c.work === 3,
+    `Accueil ${c.home}, rail ${c.rail}, Travail ${c.work}, attendu 3 partout`,
+  );
+  await page.open("/");
+  await page.settle();
+  await page.eval(
+    `[...document.querySelectorAll('.hm-you .hm-h button')].find((b) => /Décider/.test(b.innerText))?.click()`,
+  );
+  await page.settle();
+  const of = await text(".num");
+  check(/sur 3\b/.test(of), `parcours « Décider » : « ${of} », attendu « … sur 3 »`);
+
+  step("décisions : la carte de q1");
+  await page.open("/");
+  await page.settle();
+  const q1Buttons = `[...document.querySelector('.hm-ask [data-id$="/q1"]')?.closest('.hm-ask')?.querySelectorAll('.hm-ask-acts button') ?? []]`;
+  await eventually("la carte de q1", async () => (await page.eval<number>(`${q1Buttons}.length`)) > 0);
+  const card = await page.eval<string>(`${q1Buttons}.map((b) => b.innerText.trim()).join(' | ')`);
+  check(!/Recommended/.test(card), `« (Recommended) » affiché brut : « ${card} »`);
+  check(
+    card.split(" | ").includes("A") && card.split(" | ").includes("B"),
+    `boutons A et B absents : « ${card} »`,
+  );
+  await page.eval(`${q1Buttons}.find((b) => b.innerText.trim() === 'B')?.click()`);
+  await eventually("q1 réglé sur B", () => world.decisionStates().q1 === "settled");
+  await eventually("2 décisions partout", async () => {
+    const n = await counts();
+    return n.home === 2 && n.rail === 2 && n.work === 2;
+  });
+  const after = await counts();
+  check(
+    after.home === 2 && after.rail === 2 && after.work === 2,
+    `après q1 : Accueil ${after.home}, rail ${after.rail}, Travail ${after.work}, attendu 2`,
+  );
+  check(
+    !world.pendingNotices().some((n) => n.startsWith("pilot stopped")),
+    "une notice d'arrêt reste en attente après la réponse",
+  );
+
+  step("décisions : le skill appris");
+  await page.open("/");
+  await page.settle();
+  await eventually("le skill proposé", async () => /Rejouer/.test(await text(".hm-learned")));
+  const learned = await text(".hm-learned");
+  check(
+    /Rejouer les étapes du banc/.test(learned),
+    `description du skill absente : « ${learned.replace(/\s+/g, " ")} »`,
+  );
+  check(/Ticket vivant/.test(learned), "titre de l'élément d'origine absent de « Ce que l'agent a appris »");
+  await page.eval(
+    `[...document.querySelectorAll('.hm-learned button')].find((b) => /Garder/.test(b.innerText))?.click()`,
+  );
+  await eventually("skill gardé dans .tmrw/skills", () =>
+    existsSync(join(world.project, ".tmrw/skills/steps/SKILL.md")),
+  );
+  await eventually("1 décision à l'Accueil", async () => (await counts()).home === 1);
+
+  step("décisions : une seule ligne pour la notice répétée");
+  await page.eval(`document.querySelector('button.bell')?.click()`);
+  await eventually(
+    "la notice dans la cloche",
+    async () =>
+      (await page.eval<number>(`document.querySelectorAll('.act-line[data-state="notice"]').length`)) > 0,
+  );
+  const lines = await page.eval<number>(`document.querySelectorAll('.act-line[data-state="notice"]').length`);
+  check(lines === 1, `${lines} lignes de notice dans la cloche, attendu 1`);
+  await page.send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27,
+  });
+  await page.send("Input.dispatchKeyEvent", {
+    type: "keyUp",
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27,
+  });
+  return problems;
+}
+
 const world = await startWorld(values.tmrw ?? defaultBinary());
 const link = await relay(world.origin);
 const problems: string[] = [];
@@ -621,6 +804,12 @@ try {
       } catch (e) {
         throw new Error(`${(e as Error).message}\npage : ${await page.eval<string>("location.href")}`);
       }
+      try {
+        problems.push(...(await decisions(page, world)));
+        step(`parcours de décisions : ${problems.length ? problems.join(" | ") : "ok"}`);
+      } catch (e) {
+        throw new Error(`${(e as Error).message}\npage : ${await page.eval<string>("location.href")}`);
+      }
       step("pages");
       problems.push(...(await pages(page)));
       // Said before the console guard of `bench`, which may end the process.
@@ -638,6 +827,6 @@ if (failure) throw failure;
 console.log(
   problems.length
     ? `${problems.length} problème(s)`
-    : "ok (session, backlog, capacité, console, débordement, hors ligne, premier rendu)",
+    : "ok (session, backlog, capacité, décisions, console, débordement, hors ligne, premier rendu)",
 );
 process.exit(problems.length ? 1 : 0);

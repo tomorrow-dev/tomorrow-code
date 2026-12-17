@@ -6,6 +6,7 @@ import { type ChildProcess, execFile, execFileSync, spawn } from "node:child_pro
 import { mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { freePort, sleep } from "./cdp.ts";
 
 /** The models of the endpoint: the session starts on the first, the page switches to the second. */
@@ -209,6 +210,15 @@ async function startModel(asked: Asked[]): Promise<{ server: Server; url: string
   return { server, url: `http://127.0.0.1:${port}/v1`, origin: `http://127.0.0.1:${port}` };
 }
 
+/** A decision to put in the journal, `createdAt` in milliseconds. */
+export interface SeededDecision {
+  id: string;
+  kind: "question" | "framing" | "merge" | "notice";
+  question: object;
+  recommendation?: string;
+  createdAt?: number;
+}
+
 /** The throwaway machine: its folders, the model, the daemon. `close` stops everything and removes it. */
 export interface World {
   /** Where the daemon's web server answers. */
@@ -225,6 +235,12 @@ export interface World {
   /** Replaces the text of the backlog file of item `id`, as a hand edit would. */
   editBacklogFile(id: string, edit: (text: string) => string): void;
   asked: Asked[];
+  /** Appends a pending row to the decisions of the journal, as the pilot would: the only place that knows the schema. */
+  seedDecision(entry: SeededDecision): void;
+  /** The state of each decision of the journal, by id, as its last row says. */
+  decisionStates(): Record<string, string>;
+  /** The text of each notice still pending in the journal. */
+  pendingNotices(): string[];
   /** Runs `tmrw` with the machine's HOME in its project and returns what it prints. Asynchronous: the model answers from this process. */
   tmrwAsync(...args: string[]): Promise<string>;
   /** The end of the daemon's log, for a failure. */
@@ -308,6 +324,52 @@ export async function startWorld(binary: string): Promise<World> {
     if (!name) throw new Error(`pas de fichier de backlog pour ${id}`);
     const file = join(project, ".tmrw/backlog", name);
     writeFileSync(file, edit(readFileSync(file, "utf8")));
+  };
+  const journal = () => new DatabaseSync(path("home/data/tmrw/journal.db"), { timeout: 5000 });
+  const seedDecision = (e: SeededDecision) => {
+    const db = journal();
+    try {
+      const at = e.createdAt ?? Date.now();
+      db.prepare(
+        "INSERT INTO decisions (id, session_id, project, kind, question, recommendation, reversible, due_at, state, answer, settled_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, NULL, 'pending', NULL, NULL, ?, ?)",
+      ).run(
+        e.id,
+        `s-${e.id}`,
+        project,
+        e.kind,
+        JSON.stringify(e.question),
+        e.recommendation === undefined ? null : JSON.stringify(e.recommendation),
+        at,
+        at,
+      );
+    } finally {
+      db.close();
+    }
+  };
+  const decisionStates = () => {
+    const db = journal();
+    try {
+      const rows = db.prepare("SELECT id, state FROM decisions ORDER BY seq").all() as {
+        id: string;
+        state: string;
+      }[];
+      return Object.fromEntries(rows.map((r) => [r.id, r.state]));
+    } finally {
+      db.close();
+    }
+  };
+  const pendingNotices = () => {
+    const db = journal();
+    try {
+      const rows = db
+        .prepare(
+          "SELECT d.question FROM decisions d WHERE d.kind = 'notice' AND d.state = 'pending' AND NOT EXISTS (SELECT 1 FROM decisions l WHERE l.id = d.id AND l.seq > d.seq)",
+        )
+        .all() as { question: string }[];
+      return rows.map((r) => String(JSON.parse(r.question).notice ?? ""));
+    } finally {
+      db.close();
+    }
   };
   const runAsync = (...args: string[]) =>
     new Promise<string>((done, fail) =>
@@ -410,6 +472,9 @@ export async function startWorld(binary: string): Promise<World> {
       editBacklogFile,
       tmrwAsync: runAsync,
       asked,
+      seedDecision,
+      decisionStates,
+      pendingNotices,
       log,
       close,
     };
