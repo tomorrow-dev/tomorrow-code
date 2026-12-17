@@ -1749,13 +1749,13 @@ fn connect(path: &Path) -> Result<Connection, Error> {
     let mut conn = Connection::open(path)?;
     restrict_file(path)?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
     if !(existed && MigratedJournals::knows(path)) {
         if !SchemaStamp::is_current(&conn)? {
             create_schema(&mut conn)?;
         }
         MigratedJournals::remember(path);
     }
-    conn.pragma_update(None, "synchronous", "NORMAL")?;
     Ok(conn)
 }
 
@@ -1788,10 +1788,13 @@ fn create_schema(conn: &mut Connection) -> Result<(), Error> {
     // them for its next rows.
     conn.pragma_update(None, "auto_vacuum", "INCREMENTAL")?;
     enable_wal(conn)?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     for schema in SCHEMAS {
-        conn.execute_batch(schema)?;
+        tx.execute_batch(schema)?;
     }
-    migrate(conn)
+    migrate(&tx)?;
+    tx.commit()?;
+    Ok(())
 }
 
 /// What the journal says of the schema it holds: the `user_version` and a hash of the schemas
@@ -1895,11 +1898,10 @@ fn enable_wal(conn: &Connection) -> Result<(), Error> {
     }
 }
 
-/// In one transaction that takes the write lock first: a process that starts meanwhile waits
-/// for it, then reads the version the first one left, rather than adding a column twice.
-fn migrate(conn: &mut Connection) -> Result<(), Error> {
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let conn: &Connection = &tx;
+/// Inside the transaction of [`create_schema`], which takes the write lock first: a process that
+/// starts meanwhile waits for it, then reads the version the first one left, rather than adding a
+/// column twice.
+fn migrate(conn: &Connection) -> Result<(), Error> {
     let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if version < 2 {
         let has_parent = conn
@@ -2069,7 +2071,6 @@ fn migrate(conn: &mut Connection) -> Result<(), Error> {
         "a migration raised user_version: raise SCHEMA_VERSION with it"
     );
     SchemaStamp::write(conn)?;
-    tx.commit()?;
     Ok(())
 }
 

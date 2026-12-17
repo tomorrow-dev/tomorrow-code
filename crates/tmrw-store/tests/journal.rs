@@ -1477,3 +1477,21 @@ fn a_journal_of_version_26_gets_skill_routes_without_losing_a_row() {
         .unwrap();
     assert_eq!(sessions, 1);
 }
+
+#[test]
+fn a_new_journal_is_created_in_one_transaction_within_a_second() {
+    let dir = tempfile::tempdir().unwrap();
+    let started = std::time::Instant::now();
+    let journal = open(&dir);
+    let took = started.elapsed();
+    drop(journal);
+    assert!(
+        took < std::time::Duration::from_secs(1),
+        "creating a new journal took {took:?}: one fsync per table is back"
+    );
+    let conn = rusqlite::Connection::open(dir.path().join("nested").join("journal.db")).unwrap();
+    let version: i64 = conn
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert!(version >= 27, "the journal is migrated: {version}");
+}
