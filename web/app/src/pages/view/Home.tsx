@@ -20,7 +20,7 @@ import { anyMergeOf } from "../backlog/MergeAsk";
 import { plainText } from "../session/md";
 import { UpdateLine } from "../shared/WhatsNew";
 import { Composer } from "./Composer";
-import { questionsOf } from "./choices";
+import { questionsOf, shownOption } from "./choices";
 import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
 import type { Week } from "./View";
 
@@ -81,7 +81,9 @@ const CHOICES_MAX = 3;
 const CHOICE_CHARS = 32;
 const choicesOf = (d: Decision): string[] => {
   const options = d.detail.kind === "question" ? d.detail.question.options : [];
-  return options.length <= CHOICES_MAX && options.every((o) => say(o).length <= CHOICE_CHARS) ? options : [];
+  return options.length <= CHOICES_MAX && options.every((o) => shownOption(say(o)).length <= CHOICE_CHARS)
+    ? options
+    : [];
 };
 /** A question whose answers do not fit on its card, or that waits for words: « Répondre » opens it. */
 const asksWords = (d: Decision): boolean => d.detail.kind === "scoping" || d.detail.kind === "question";
@@ -104,7 +106,7 @@ const decisionActs = defineActions("decision", (d: Decision, answer: () => void)
     : [
         ...choicesOf(d).map((o, i) => ({
           id: `choice-${i}`,
-          label: short(say(o), 32),
+          label: short(shownOption(say(o)), 32),
           run: () => resolve([d], o),
         })),
         ...(choicesOf(d).length === 0 && !asksWords(d)
@@ -311,7 +313,7 @@ export default function Home(props: { week: Week | null }) {
                                 title={i() === 0 ? t("home.suggested") : undefined}
                                 onClick={() => resolve([d], o)}
                               >
-                                {say(o)}
+                                {shownOption(say(o))}
                               </button>
                             )}
                           </For>

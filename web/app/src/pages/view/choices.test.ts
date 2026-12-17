@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Decision } from "../../gen/Decision";
-import { blank, isSelected, questionsOf, replyOf, settledAlready, waitingQuestions } from "./choices";
+import {
+  blank,
+  isSelected,
+  questionsOf,
+  replyOf,
+  settledAlready,
+  shownOption,
+  waitingQuestions,
+} from "./choices";
 
 const framing = {
   kind: "scoping",
@@ -65,5 +73,12 @@ describe("a question the delay settled while it was read", () => {
     expect(settledAlready(first, { choice: "Files", note: null }, waiting)).toBe(false);
     expect(settledAlready(first, { choice: null, note: "Redis" }, waiting)).toBe(false);
     expect(settledAlready(second, { choice: null, note: null }, waiting)).toBe(false);
+  });
+});
+
+describe("an answer as it is read", () => {
+  it("drops the model's recommended mark and keeps the rest", () => {
+    expect(shownOption("A (Recommended)")).toBe("A");
+    expect(shownOption("B")).toBe("B");
   });
 });

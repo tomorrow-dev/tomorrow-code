@@ -22,7 +22,7 @@ import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
 import { anyMergeOf, MergeAsk } from "../backlog/MergeAsk";
 import { answer, Choices } from "./Answers";
-import { questionsOf } from "./choices";
+import { questionsOf, shownOption } from "./choices";
 import {
   onScreen,
   openDecision,
@@ -55,7 +55,7 @@ const framing = (d: Decision): boolean => d.detail.kind === "scoping";
 /** The answer button says what it does, as the item's sheet does (« Fusionner »): the suggestion when short, else OK;
  * a framing walks its questions with « OK ». */
 function okLabel(d: Decision): string {
-  const what = say(d.recommended ?? d.action);
+  const what = shownOption(say(d.recommended ?? d.action));
   return framing(d) || what.length > 24 ? t("decide.ok") : what;
 }
 
@@ -234,7 +234,7 @@ export default function DecisionScreen() {
   };
   const answerOf = (d: Decision): string => {
     const a = staged()[d.id];
-    return a?.later ? t("queue.later") : say(a?.note ?? a?.choice ?? d.recommended ?? d.action);
+    return a?.later ? t("queue.later") : shownOption(say(a?.note ?? a?.choice ?? d.recommended ?? d.action));
   };
   const kindOf = (d: Decision): "later" | "own" | "accepted" => {
     const a = staged()[d.id];
@@ -361,7 +361,7 @@ export default function DecisionScreen() {
               class="btn sm"
               type="button"
               title={acceptable()
-                .map((d) => `${decisionTitle(d)} → ${say(d.recommended ?? d.action)}`)
+                .map((d) => `${decisionTitle(d)} → ${shownOption(say(d.recommended ?? d.action))}`)
                 .join("\n")}
               onClick={acceptAll}
             >
@@ -472,7 +472,9 @@ export default function DecisionScreen() {
                           <span class="ds-own">
                             <span title={decisionTitle(d)}>{short(decisionTitle(d))}</span>
                             <small>
-                              {t("decide.was", { text: short(say(d.recommended ?? d.action), 50) })}
+                              {t("decide.was", {
+                                text: short(shownOption(say(d.recommended ?? d.action)), 50),
+                              })}
                             </small>
                           </span>
                           <b>{short(answerOf(d), 40)}</b>
@@ -543,7 +545,7 @@ export default function DecisionScreen() {
                     fallback={
                       <div class="ds-rec">
                         <small>{t("decide.recommended")}</small>
-                        <b>{say(d().recommended ?? d().action)}</b>
+                        <b>{shownOption(say(d().recommended ?? d().action))}</b>
                       </div>
                     }
                   >
@@ -593,7 +595,7 @@ export default function DecisionScreen() {
                         }}
                       />
                       <span>
-                        <b>{say(d().recommended ?? d().action)}</b>
+                        <b>{shownOption(say(d().recommended ?? d().action))}</b>
                         <small>{t("decide.recommended")}</small>
                       </span>
                     </label>
@@ -610,7 +612,7 @@ export default function DecisionScreen() {
                             }}
                           />
                           <span>
-                            <b>{say(op)}</b>
+                            <b>{shownOption(say(op))}</b>
                           </span>
                         </label>
                       )}

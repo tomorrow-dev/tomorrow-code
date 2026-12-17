@@ -36,3 +36,6 @@ export const settledAlready = (
   waiting: ReadonlySet<string>,
 ): boolean =>
   q.id !== "" && !waiting.has(q.id) && r.note === null && (r.choice === null || r.choice === q.options[0]);
+
+/** An answer as a person reads it: without the « (Recommended) » mark the model puts on the one it advises. */
+export const shownOption = (label: string): string => label.replace(/\s*\(Recommended\)\s*$/, "");

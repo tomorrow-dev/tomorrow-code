@@ -5,6 +5,7 @@ import type { AskQuestion } from "../../gen/AskQuestion";
 import type { InquiryReply } from "../../gen/InquiryReply";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import { t } from "../../i18n";
+import { shownOption } from "../view/choices";
 
 const RECOMMENDED = "(Recommended)";
 
@@ -161,7 +162,7 @@ export function AskForm(props: { d: SessionDetail }) {
                           aria-pressed={(picks()[s().key] ?? []).includes(o.label)}
                           onClick={() => pick(s(), o.label)}
                         >
-                          <span>{o.label}</span>
+                          <span>{shownOption(o.label)}</span>
                           <Show when={o.description}>
                             <small>{o.description}</small>
                           </Show>
