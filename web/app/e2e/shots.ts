@@ -2,7 +2,7 @@
 // donné (par défaut `shots/`, ignoré par git). Sert à relire une refonte à l'œil et à comparer deux états.
 // Avec `--public`, seules les captures de la vitrine (docs/public/screens) : mode sombre, 1440 et 390 px, une langue.
 // Avec `--check`, une garde : les pages principales (1440 px, et 1920 et 1280 px pour les plus denses, en clair et en sombre), horloge figée et sans animation, comparées pixel à pixel à la base
-// committée (`e2e/shots-baseline/`) ; code 1 et images de diff dans /tmp/tmrw-shots-diff au moindre écart. `--update`
+// committée (`e2e/shots-baseline/`) ; code 1 et images de diff dans web/app/shots-diff au moindre écart. `--update`
 // refait la base.
 // Usage : node e2e/shots.ts [--out dossier] [--public] [--check | --update] [--chrome /usr/bin/google-chrome]
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -64,7 +64,7 @@ const GUARDED: [string, string, string?, boolean?][] = [
   ],
 ];
 const BASELINE = "e2e/shots-baseline";
-const DIFFS = "/tmp/tmrw-shots-diff";
+const DIFFS = join(import.meta.dirname, "..", "shots-diff");
 /** 2026-12-10 09:30 UTC, a Thursday morning: the clock of the daemon and of the page stops there. */
 const CLOCK = 1_796_895_000;
 /** A pixel differs when one channel moves by more than this; a capture differs past `PIXELS` such pixels. */
