@@ -21,7 +21,6 @@ mod conversation;
 mod editor;
 mod export;
 mod files;
-mod first_run;
 mod fuzzy;
 mod host;
 mod images;
@@ -82,7 +81,6 @@ pub use board::Card as BoardCard;
 pub use code_mode::{CodeModeAnswer, ask_code_mode};
 pub use conversation::Level;
 pub use files::FileIndex;
-pub use first_run::{AUTONOMY, FirstAnswer, FirstRunHost, FirstStep, ask_first_run};
 pub use host::{
     AUTO_MODEL, Accounting, Discovery, Exit, ExternalEntry, ExternalTurn, FramingQuestion, Goal,
     Leaving, Opened, PastPrompt, Pilot, PilotWatch, ProjectOffer, ServiceOffer, SessionEntry,

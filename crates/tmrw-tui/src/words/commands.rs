@@ -187,7 +187,7 @@ const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "project",
-        "new <nom> · add [chemin] · clone <dépôt> · list · remove [projet]",
+        "new <nom> · add [chemin] · clone <dépôt> · list · remove [projet] · goal [texte] [--accept] · skeleton",
     ),
     ("pwd", "Affiche le dossier de travail"),
     (

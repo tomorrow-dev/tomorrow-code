@@ -175,9 +175,7 @@ impl Checkpoints {
                 restored.push(path);
             }
         }
-        Restored::default()
-            .with_restored(restored)
-            .with_kept(kept)
+        Restored::default().with_restored(restored).with_kept(kept)
     }
 
     /// Notes that the agent changed `paths` in the turn that holds the snapshot: a rewind puts

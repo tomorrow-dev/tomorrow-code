@@ -2843,7 +2843,7 @@ impl SlashCommand for Project {
     }
 
     fn summary(&self) -> &'static str {
-        "new <name> · add [path] · clone <repo> · list · remove [project]"
+        "new <name> · add [path] · clone <repo> · list · remove [project] · goal [text] [--accept] · skeleton"
     }
 
     fn run(&self, app: &mut App, args: &str) {
@@ -3957,6 +3957,7 @@ mod tests {
         sessions: Vec<SessionEntry>,
         efforts: Vec<Reasoning>,
         asked: std::sync::Mutex<Option<String>>,
+        levels: std::sync::Mutex<Vec<String>>,
     }
 
     impl SessionHost for FakeHost {
@@ -3979,6 +3980,38 @@ mod tests {
         fn open(&self, _switch: Switch) -> BoxFuture<'static, Result<Opened, String>> {
             Box::pin(async { Err("not in this test".to_owned()) })
         }
+
+        fn choose_level(&self, level: &str) -> Result<String, String> {
+            self.levels.lock().unwrap().push(level.to_owned());
+            Ok(format!("level set to {level}"))
+        }
+    }
+
+    #[test]
+    fn config_level_goes_through_the_host() {
+        let host = Arc::new(FakeHost {
+            asked: std::sync::Mutex::new(None),
+            efforts: Vec::new(),
+            models: Vec::new(),
+            sessions: Vec::new(),
+            levels: std::sync::Mutex::new(Vec::new()),
+        });
+        let mut app = App::new(Header {
+            model: "m".into(),
+            session_id: "current".into(),
+            permission_mode: "default".into(),
+            cwd: "/".into(),
+            effort: None,
+        })
+        .with_host(host.clone());
+        app.config_line("level=autopilot");
+        assert_eq!(last_notice(&app), "level set to autopilot");
+        app.apply(Action::Paste("/autopilot off".into()));
+        app.apply(Action::Submit);
+        assert_eq!(
+            *host.levels.lock().unwrap(),
+            ["autopilot", "validate_deliveries"]
+        );
     }
 
     fn hosted(models: &[&str], sessions: &[(&str, &str)]) -> App {
@@ -3988,6 +4021,7 @@ mod tests {
     fn hosted_with(models: &[&str], sessions: &[(&str, &str)], efforts: &[Reasoning]) -> App {
         let host = FakeHost {
             asked: std::sync::Mutex::new(None),
+            levels: std::sync::Mutex::new(Vec::new()),
             efforts: efforts.to_vec(),
             models: models.iter().map(|name| (*name).to_owned()).collect(),
             sessions: sessions

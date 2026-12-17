@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use tmrw_web_types::{AutonomyChoice, FirstRunAnswer, FirstRunStage};
+use tmrw_web_types::{FirstRunAnswer, FirstRunStage};
 use tmrw_work::{FirstRun, Proposal, Stage, TrackedStore};
 
 pub fn web_stage(stage: Stage) -> FirstRunStage {
@@ -51,6 +51,69 @@ pub fn holds_code(root: &Path) -> bool {
     })
 }
 
+/// What a project's start asks for, from the web's first launch and from `/project goal|skeleton`
+/// alike: a draft roadmap, its approval, the skeleton of a new project.
+pub(crate) struct ProjectStart {
+    root: std::path::PathBuf,
+}
+
+impl ProjectStart {
+    pub(crate) fn new(root: &Path) -> Self {
+        Self {
+            root: root.to_path_buf(),
+        }
+    }
+
+    /// Files the draft the repository gives, and `goal` when told; rends the titles of the
+    /// items waiting for the person's approval.
+    pub(crate) fn propose(&self, goal: Option<&str>) -> Result<Vec<String>, String> {
+        let failed = |error: tmrw_work::Error| error.to_string();
+        let store = TrackedStore::open(&self.root);
+        let empty = store.items().map_err(failed)?.is_empty()
+            && store.milestones().map_err(failed)?.is_empty();
+        let goal = goal.map(str::trim).filter(|g| !g.is_empty());
+        // The repository is read only now, the person having asked for a proposal.
+        let mut found = false;
+        if empty {
+            let proposal = Proposal::scan(&self.root, tmrw_work::open_issues(&self.root));
+            found = !proposal.is_empty();
+            if found {
+                store.propose(&proposal).map_err(failed)?;
+            }
+        }
+        if let Some(goal) = goal {
+            // The starters already hold the sentence: it is not filed a second time.
+            if empty && !found {
+                store.append_starters(goal).map_err(failed)?;
+            } else {
+                store.append(&Proposal::goal(goal)).map_err(failed)?;
+            }
+        }
+        Ok(store
+            .items()
+            .map_err(failed)?
+            .into_iter()
+            .filter(|item| item.status == tmrw_work::Status::Proposed)
+            .map(|item| item.title)
+            .collect())
+    }
+
+    /// Approves every proposed item.
+    pub(crate) fn accept(&self) -> Result<usize, String> {
+        TrackedStore::open(&self.root)
+            .accept_proposed()
+            .map_err(|error| error.to_string())
+    }
+
+    /// Files the skeleton of a new project.
+    pub(crate) fn skeleton(&self) -> Result<usize, String> {
+        TrackedStore::open(&self.root)
+            .append(&Proposal::skeleton())
+            .map(|written| written.items)
+            .map_err(|error| error.to_string())
+    }
+}
+
 /// What `answer` does for the project at `root`; an answer for a step the project is not at is
 /// ignored (a second tap).
 ///
@@ -62,7 +125,6 @@ pub fn answer(root: &Path, answer: &FirstRunAnswer) -> Result<Option<Stage>, Str
         return Ok(None);
     };
     run.begin().map_err(|e| e.to_string())?;
-    let store = TrackedStore::open(root);
     let failed = |error: tmrw_work::Error| error.to_string();
     let wanted = match answer {
         FirstRunAnswer::Draft { .. } | FirstRunAnswer::Accept => Stage::Goal,
@@ -73,35 +135,17 @@ pub fn answer(root: &Path, answer: &FirstRunAnswer) -> Result<Option<Stage>, Str
     if wanted != at {
         return Ok(Some(at));
     }
+    let start = ProjectStart::new(root);
     match answer {
         FirstRunAnswer::Draft { goal } => {
-            let empty = store.items().map_err(failed)?.is_empty()
-                && store.milestones().map_err(failed)?.is_empty();
-            let goal = goal.as_deref().map(str::trim).filter(|g| !g.is_empty());
-            // The repository is read only now, the person having asked for a proposal.
-            let mut found = false;
-            if empty {
-                let proposal = Proposal::scan(root, tmrw_work::open_issues(root));
-                found = !proposal.is_empty();
-                if found {
-                    store.propose(&proposal).map_err(failed)?;
-                }
-            }
-            if let Some(goal) = goal {
-                // The starters already hold the sentence: it is not filed a second time.
-                if empty && !found {
-                    store.append_starters(goal).map_err(failed)?;
-                } else {
-                    store.append(&Proposal::goal(goal)).map_err(failed)?;
-                }
-            }
+            start.propose(goal.as_deref())?;
             return Ok(Some(at));
         }
         FirstRunAnswer::Accept => {
-            store.accept_proposed().map_err(failed)?;
+            start.accept()?;
         }
         FirstRunAnswer::Kind { greenfield: true } => {
-            store.append(&Proposal::skeleton()).map_err(failed)?;
+            start.skeleton()?;
         }
         FirstRunAnswer::Autonomy { level } => {
             let dirs = tmrw_config::Dirs::from_env().map_err(|e| e.to_string())?;
@@ -115,66 +159,6 @@ pub fn answer(root: &Path, answer: &FirstRunAnswer) -> Result<Option<Stage>, Str
         FirstRunAnswer::Kind { greenfield: false } | FirstRunAnswer::Skip => {}
     }
     run.advance().map_err(failed)
-}
-
-/// The terminal's side of the first launch of the project at `root`.
-pub struct Terminal<'a> {
-    root: &'a Path,
-}
-
-impl<'a> Terminal<'a> {
-    pub fn new(root: &'a Path) -> Self {
-        Self { root }
-    }
-
-    /// Puts the screen up when the first launch of the project is not over.
-    ///
-    /// # Errors
-    /// The terminal cannot be set up, drawn on or read.
-    pub async fn run(&self) -> std::io::Result<()> {
-        let Some(stage) = stage(self.root) else {
-            return Ok(());
-        };
-        tmrw_tui::ask_first_run(self, tui_step(stage), tmrw_tui::Theme::default()).await
-    }
-}
-
-fn tui_step(stage: Stage) -> tmrw_tui::FirstStep {
-    match stage {
-        Stage::Goal => tmrw_tui::FirstStep::Goal,
-        Stage::Kind => tmrw_tui::FirstStep::Kind,
-        Stage::Autonomy => tmrw_tui::FirstStep::Autonomy,
-    }
-}
-
-impl tmrw_tui::FirstRunHost for Terminal<'_> {
-    fn draft(&self) -> Vec<String> {
-        TrackedStore::open(self.root)
-            .items()
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|item| item.status == tmrw_work::Status::Proposed)
-            .map(|item| item.title)
-            .collect()
-    }
-
-    fn answer(&self, answer: tmrw_tui::FirstAnswer) -> Result<Option<tmrw_tui::FirstStep>, String> {
-        use tmrw_tui::FirstAnswer as Said;
-        let answer = match answer {
-            Said::Draft(goal) => FirstRunAnswer::Draft { goal },
-            Said::Accept => FirstRunAnswer::Accept,
-            Said::Kind { greenfield } => FirstRunAnswer::Kind { greenfield },
-            Said::Autonomy(index) => FirstRunAnswer::Autonomy {
-                level: match index {
-                    0 => AutonomyChoice::ValidateAll,
-                    2 => AutonomyChoice::Autopilot,
-                    _ => AutonomyChoice::ValidateDeliveries,
-                },
-            },
-            Said::Skip => FirstRunAnswer::Skip,
-        };
-        self::answer(self.root, &answer).map(|next| next.map(tui_step))
-    }
 }
 
 #[cfg(test)]

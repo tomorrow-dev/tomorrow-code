@@ -405,6 +405,15 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         Err("the projects are not available".to_owned())
     }
 
+    /// `/config level=…`: chooses the level of autonomy of the project, with what it sets
+    /// (the permissions, the guard profile, the merge, the pilot).
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn choose_level(&self, _level: &str) -> Result<String, String> {
+        Err("the level cannot be set here".to_owned())
+    }
+
     /// `/project` in the background (a clone takes a while): its answer comes on the channel.
     fn project_in_background(
         &self,

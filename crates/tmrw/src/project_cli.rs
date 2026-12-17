@@ -57,6 +57,15 @@ enum ProjectCommand {
     },
     /// List the projects by group
     List,
+    /// Propose a draft roadmap of the current project from its repository and GOAL; `--accept`
+    /// approves the proposed items
+    Goal {
+        text: Vec<String>,
+        #[arg(long)]
+        accept: bool,
+    },
+    /// Add the skeleton of a new project to the current project's backlog
+    Skeleton,
     /// Archive a project (by id, folder or name; the current one by default): it leaves the lists,
     /// nothing is deleted
     Remove { project: Option<String> },
@@ -180,6 +189,34 @@ impl ProjectCommand {
             }
             Self::Clone { repo, group } => creator.clone(&repo, group.as_deref())?,
             Self::List => return list(file, out),
+            Self::Goal { text, accept } => {
+                let root =
+                    crate::projects::Checkout::root_of(cwd).unwrap_or_else(|| cwd.to_path_buf());
+                let start = crate::first_run::ProjectStart::new(&root);
+                if accept {
+                    let accepted = start.accept()?;
+                    let _ = writeln!(out, "Accepted {accepted} items");
+                    return Ok(());
+                }
+                let goal = text.join(" ");
+                let titles = start.propose(Some(&goal))?;
+                if titles.is_empty() {
+                    let _ = writeln!(out, "{}", tmrw_work::Proposal::QUESTION);
+                } else {
+                    for title in &titles {
+                        let _ = writeln!(out, "  · {title}");
+                    }
+                    let _ = writeln!(out, "/project goal --accept to approve them");
+                }
+                return Ok(());
+            }
+            Self::Skeleton => {
+                let root =
+                    crate::projects::Checkout::root_of(cwd).unwrap_or_else(|| cwd.to_path_buf());
+                let added = crate::first_run::ProjectStart::new(&root).skeleton()?;
+                let _ = writeln!(out, "Added {added} items: the skeleton of a new project");
+                return Ok(());
+            }
             Self::Host { target, host } => {
                 file.update(|registry, _| registry.prefer_host(&target, host.as_deref()))?;
                 let _ = match host {
@@ -535,6 +572,53 @@ mod tests {
         let mut out = Vec::new();
         cli.command.run(file, fake, cwd, &|_| {}, &mut out)?;
         Ok(String::from_utf8(out).unwrap())
+    }
+
+    #[test]
+    fn a_project_goal_proposes_a_draft_and_accepts_it() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("README.md"), "- [ ] pay\n").unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let file = RegistryFile::new(
+            &home.path().join("data"),
+            Folders::new(home.path().to_path_buf(), None, vec![]),
+        );
+        let fake = Fake::default();
+        let statuses = || {
+            tmrw_work::TrackedStore::open(dir.path())
+                .items()
+                .unwrap()
+                .into_iter()
+                .map(|item| (item.title, item.status))
+                .collect::<Vec<_>>()
+        };
+        let said = run(&file, &fake, dir.path(), &["goal", "ship", "the", "shop"]).unwrap();
+        assert!(said.contains("--accept"), "{said}");
+        let items = statuses();
+        assert!(
+            items
+                .iter()
+                .any(|(title, _)| title.contains("Ship the shop"))
+        );
+        assert!(items.iter().all(|(_, s)| *s == tmrw_work::Status::Proposed));
+        run(&file, &fake, dir.path(), &["goal", "--accept"]).unwrap();
+        assert!(
+            statuses()
+                .iter()
+                .all(|(_, s)| *s == tmrw_work::Status::Todo)
+        );
+    }
+
+    #[test]
+    fn a_project_skeleton_adds_the_items_of_a_new_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let file = RegistryFile::new(
+            &home.path().join("data"),
+            Folders::new(home.path().to_path_buf(), None, vec![]),
+        );
+        let said = run(&file, &Fake::default(), dir.path(), &["skeleton"]).unwrap();
+        assert!(said.contains("Added 3 items"), "{said}");
     }
 
     #[test]

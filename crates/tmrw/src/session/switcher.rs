@@ -1344,6 +1344,17 @@ impl SessionHost for Switcher {
         )
     }
 
+    fn choose_level(&self, level: &str) -> Result<String, String> {
+        let level = tmrw_config::Level::parse(level).ok_or_else(|| {
+            format!("unknown level {level}: validate_all, validate_deliveries or autopilot")
+        })?;
+        let dirs = tmrw_config::Dirs::from_env().map_err(|error| error.to_string())?;
+        let root = crate::projects::Checkout::root_of(std::path::Path::new(&self.inner.cwd))
+            .unwrap_or_else(|| std::path::PathBuf::from(&self.inner.cwd));
+        crate::daemon::level::choose(dirs.config(), dirs.data(), &root, level)?;
+        Ok(format!("level set to {}", level.as_str()))
+    }
+
     fn project_in_background(
         &self,
         args: &str,

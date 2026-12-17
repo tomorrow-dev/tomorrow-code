@@ -774,7 +774,11 @@ fn a_rewind_keeps_what_the_person_changed_during_the_turn() {
         names
     };
     assert_eq!(names("filesChanged"), ["agent.txt", "bash.txt"], "{answer}");
-    assert_eq!(names("filesKept"), ["notes.txt", "user-new.txt"], "{answer}");
+    assert_eq!(
+        names("filesKept"),
+        ["notes.txt", "user-new.txt"],
+        "{answer}"
+    );
     assert_eq!(
         std::fs::read_to_string(work.join("notes.txt")).unwrap(),
         "edited-by-me\n"

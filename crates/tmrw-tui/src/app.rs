@@ -1489,6 +1489,16 @@ impl App {
 
     /// `/config key=value` saves a setting without the panel; `/config key` says what it is.
     pub(crate) fn config_line(&mut self, args: &str) {
+        // The level carries effects over other settings: the host applies them all.
+        if let Some(("level", value)) = args.split_once('=').map(|(k, v)| (k.trim(), v.trim()))
+            && let Some(host) = self.host()
+        {
+            let (level, text) = match host.choose_level(value) {
+                Ok(text) => (Level::Info, text),
+                Err(error) => (Level::Error, format!("/config: {error}")),
+            };
+            return self.notice(level, text);
+        }
         let Some((settings, _)) = &self.settings else {
             self.notice(Level::Warning, "/config is not available in this session.");
             return;
