@@ -16,6 +16,8 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
+## 0.1.19 (2026-12-17)
+
 #### Nouveautés
 
 - Moins de tokens à chaque tour : l'outil Skill ne liste plus qu'un index court (une ligne par hub), et les skills intégrés, de Codex et d'opencode passent en opt-in par le réglage `skillSources`.
@@ -33,6 +35,21 @@ what `main` has gained since the last release notes were written.
 - The native tmrw skill says when to use each capability, with one reference per subsystem and pages generated from the code.
 - `tmrw doctor` and the first launch offer to install or update tomorrow-skills.
 - Quota: past 85 % of the 7-day window the autopilot moves one step at a time; at 95 % it pauses and tells the resume date.
+
+### Features
+
+- feat(skills): measure proposed, loaded and useful skills and advise the router threshold
+- feat(doctor): offer to install or update tomorrow-skills, at first launch and in tmrw doctor
+- feat(skills): route up to three skills per turn with a local BM25 score
+- feat(skills): the Skill tool lists a short index of names by domain, one line per hub
+- feat(pilot): past 85 % of the 7-day window the pilot slows to one step at a time, and pauses at 95 % with the resume date
+- feat(skills): the native tmrw skill becomes a short core with per-subsystem references, facts generated from the code
+- feat(skills): bundled, codex and opencode skills are opt-in through skillSources
+- feat(pilot): tell the core of the phase skill again after a compaction
+
+### Fixes
+
+- fix: the full guard is green after the skills lot
 
 ## 0.1.18 (2026-12-14)
 
