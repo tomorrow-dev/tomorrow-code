@@ -229,6 +229,10 @@ impl TrackedStore {
     pub fn pass_gates(&self, now: u64, silence: u64) -> Result<Vec<String>, Error> {
         let mut ready = Vec::new();
         for item in self.items()? {
+            if item.status == Status::Ready && !item.is_framed() {
+                self.update_item(&item.id, |item| item.status = Status::Framing)?;
+                continue;
+            }
             if item.status != Status::Framing {
                 continue;
             }
@@ -413,6 +417,19 @@ mod tests {
             title: title.into(),
             ..NewItem::default()
         }
+    }
+
+    #[test]
+    fn a_hand_edited_ready_item_without_a_frame_goes_back_to_framing() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(dir.path());
+        let a = store.create_item(new("Bare")).unwrap();
+        store
+            .update_item(&a.id, |item| item.status = Status::Ready)
+            .unwrap();
+        let ready = store.pass_gates(0, 0).unwrap();
+        assert!(ready.is_empty());
+        assert_eq!(store.find(&a.id).unwrap().1.status, Status::Framing);
     }
 
     #[test]

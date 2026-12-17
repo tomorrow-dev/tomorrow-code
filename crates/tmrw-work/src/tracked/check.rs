@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::Error;
 
-use super::item::Item;
+use super::item::{Item, Status};
 use super::milestone::Milestone;
 use super::store::{TrackedStore, markdown_files, read};
 
@@ -32,6 +32,8 @@ pub enum ProblemKind {
     UnknownParent(String),
     /// The parent is a sub-item itself: only one level exists.
     NestedParent(String),
+    /// `ready` without a goal, criteria and a verify command.
+    UnframedReady,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,6 +60,10 @@ impl fmt::Display for Problem {
             ProblemKind::NestedParent(id) => {
                 write!(f, "the parent `{id}` is a sub-item itself: one level only")
             }
+            ProblemKind::UnframedReady => write!(
+                f,
+                "`ready` without a goal, criteria and a verify command: back to framing"
+            ),
         }
     }
 }
@@ -120,6 +126,9 @@ pub fn check(root: &Path) -> Vec<Problem> {
                 rank: item.rank.clone(),
                 other,
             });
+        }
+        if item.status == Status::Ready && !item.is_framed() {
+            problem(ProblemKind::UnframedReady);
         }
         waits.push((item.id.clone(), name.clone(), item.after.clone()));
         parents.push((item.id.clone(), name.clone(), item.parent.clone()));
@@ -212,6 +221,18 @@ mod tests {
         format!(
             "---\nid: {id}\ntitle: t\nstatus: {status}\nmilestone: {milestone}\nrank: {rank}\n---\n"
         )
+    }
+
+    #[test]
+    fn reports_a_ready_item_without_a_frame() {
+        let dir = tempfile::tempdir().unwrap();
+        put(
+            dir.path(),
+            ".tmrw/backlog/a-x.md",
+            &item("aaaa", "ready", "n", "m1"),
+        );
+        let kinds: Vec<_> = check(dir.path()).into_iter().map(|p| p.kind).collect();
+        assert!(kinds.contains(&ProblemKind::UnframedReady));
     }
 
     #[test]
