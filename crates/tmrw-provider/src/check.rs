@@ -429,6 +429,8 @@ impl Refusal {
                 "too many tokens",
                 "context window",
                 "context length",
+                "exceed context limit",
+                "exceeds the maximum number of tokens",
             ]) {
                 Self::TooLong
             } else if has(&["anthropic-beta", "beta"]) {
@@ -712,6 +714,13 @@ mod tests {
             refusal("prompt is too long: 210000 tokens > 200000 maximum"),
             Some(Refusal::TooLong)
         );
+        for message in [
+            "input length and `max_tokens` exceed context limit: 197202 + 21333 > 200000, decrease input length or `max_tokens` and try again",
+            "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).",
+            "This model's maximum context length is 128000 tokens",
+        ] {
+            assert_eq!(refusal(message), Some(Refusal::TooLong), "{message}");
+        }
         assert_eq!(
             refusal("messages.3.content.0.image.source: image exceeds 5 MB"),
             Some(Refusal::Image)
