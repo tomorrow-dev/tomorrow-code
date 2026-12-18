@@ -221,7 +221,7 @@ export function act(spec: ActSpec): Promise<boolean> {
       {
         id,
         label: spec.label,
-        state: "running" as const,
+        state: (held ? "done" : "running") as ActState,
         at: Date.now(),
         undoable: held,
         target: spec.target,
@@ -230,7 +230,7 @@ export function act(spec: ActSpec): Promise<boolean> {
     ].slice(0, KEEP_LIVE),
   );
   setSpoken(id);
-  tick(spec.target, "running");
+  tick(spec.target, held ? "done" : "running");
   const revert = spec.apply?.();
   return new Promise<boolean>((resolve) => {
     const send = async (): Promise<void> => {

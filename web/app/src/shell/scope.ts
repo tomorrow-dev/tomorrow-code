@@ -12,6 +12,7 @@ import { backlogStamp, loadColumn } from "../pages/backlog/backlog";
 import { groupOf as itemGroup, stoppedForYou } from "../pages/backlog/rows";
 import { createResource } from "../resource";
 import { project, setProject } from "../router";
+import { hiddenDecision, hiddenItem, reconcile } from "../settling";
 
 const loadRegistry = (): Promise<ProjectRegistry> => getJson("/api/projects");
 
@@ -89,13 +90,16 @@ const reviewed = createRoot(() => {
   const [tested] = createResource(
     () =>
       location.pathname !== "/pair" && state.projects.length > 0 && { p: scopedProject(), v: backlogStamp() },
-    async (k: { p: string }): Promise<{ items: BacklogItem[]; skills: ProposedSkill[] }> => {
+    async (k: {
+      p: string;
+      v: number;
+    }): Promise<{ items: BacklogItem[]; skills: ProposedSkill[]; stamp: number }> => {
       // A blocked item stays in the column of the work under way.
       const pages = await Promise.all([loadColumn(k.p, "test"), loadColumn(k.p, "doing")]);
       const read = pages.flatMap((page) => (page && page !== "error" ? [page] : []));
-      return { items: read.flatMap((page) => page.items), skills: read[0]?.skills ?? [] };
+      return { items: read.flatMap((page) => page.items), skills: read[0]?.skills ?? [], stamp: k.v };
     },
-    { initialValue: { items: [], skills: [] } },
+    { initialValue: { items: [], skills: [], stamp: -1 } },
   );
   const learned = createMemo(() => (tested()?.skills ?? []).filter((s) => inScope(s.project)));
   const reviews = createMemo(() => {
@@ -106,9 +110,13 @@ const reviewed = createRoot(() => {
       (i) =>
         inScope(i.project) &&
         (itemGroup(i) === "review" || stoppedForYou(i)) &&
-        !asked.has(`${i.project}#${i.id}`),
+        !asked.has(`${i.project}#${i.id}`) &&
+        !hiddenItem(`${i.project}#${i.id}`),
     );
   });
+  createEffect(() =>
+    reconcile(new Set(state.decisions.map((d) => d.id)), backlogStamp(), tested()?.stamp ?? -1),
+  );
   return { reviews, learned };
 });
 const reviews = reviewed.reviews;
@@ -126,7 +134,7 @@ export type Waiting = Walked | { kind: "skill"; s: ProposedSkill };
 const counts = createRoot(() => {
   const waitingForYou = createMemo<Waiting[]>(() => [
     ...state.decisions
-      .filter((d) => asksYou(d) && inScope(d.project))
+      .filter((d) => asksYou(d) && inScope(d.project) && !hiddenDecision(d.id))
       .map((d): Waiting => ({ kind: "decision", d })),
     ...reviews().map((i): Waiting => ({ kind: "item", i })),
     ...learned().map((s): Waiting => ({ kind: "skill", s })),

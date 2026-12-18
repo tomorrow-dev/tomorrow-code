@@ -6,6 +6,7 @@ import { projectName } from "./format";
 import type { Decision } from "./gen/Decision";
 import { say, t } from "./i18n";
 import { navigate } from "./router";
+import { settleHere, unsettle } from "./settling";
 import { inScope } from "./shell/scope";
 
 const LEAVE_MS = 280;
@@ -119,12 +120,14 @@ export function settle(
     label: message,
     holdMs: ms,
     apply: () => {
+      settleHere(list.map((d) => ({ id: d.id, item: `${d.project ?? ""}#${itemOfTicket(d.ticket) ?? ""}` })));
       setLeaving((s) => withIds(s, ids));
       const gone = setTimeout(() => {
         setGone((s) => withIds(s, ids));
         setLeaving((s) => without(s, ids));
       }, LEAVE_MS);
       return () => {
+        unsettle(ids);
         clearTimeout(gone);
         setGone((s) => without(s, ids));
         setLeaving((s) => without(s, ids));

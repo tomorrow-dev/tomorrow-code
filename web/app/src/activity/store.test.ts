@@ -76,6 +76,22 @@ describe("act", () => {
     expect(await p).toBe(true);
   });
 
+  it("reads a held action as done at once and keeps it done once sent", async () => {
+    const run = vi.fn(async () => undefined);
+    void act({ label: "held", holdMs: 5000, run });
+    expect(acts()[0]?.state).toBe("done");
+    expect(acts()[0]?.undoable).toBe(true);
+    expect(runningCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(5500);
+    expect(run).toHaveBeenCalledOnce();
+    expect(acts()[0]?.state).toBe("done");
+    expect(runningCount()).toBe(0);
+    const no = act({ label: "no", holdMs: 100, run: async () => "non" });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await no).toBe(false);
+    expect(acts()[0]?.state).toBe("refused");
+  });
+
   it("never sends a held action that is undone", async () => {
     const run = vi.fn(async () => undefined);
     const box = { value: "a" };
