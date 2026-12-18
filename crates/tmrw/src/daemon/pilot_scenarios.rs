@@ -165,18 +165,24 @@ fn without_a_browser_an_interface_step_stops_naming_it() {
 /// 9c. fb7c: the dev server of the step never serves, so the engine cannot take the captures:
 /// the step stops red with the cause, never sent back to the agent to think of it.
 #[test]
-fn an_interface_step_whose_captures_cannot_be_taken_stops_with_the_cause() {
+fn an_interface_step_whose_dev_server_never_answers_fails_without_a_missing_capability() {
     let mut bench = Bench::new();
     bench.captures_fail();
     let id = bench.ui_item("Settings page");
     let step = bench.file(&id);
     bench.run_started(step);
     assert_eq!(bench.node(step).state, NodeState::Failed, "red at once");
-    bench.settle();
-    bench.check();
-    assert_eq!(bench.status(&id), Status::Blocked);
-    let why = bench.blocked_why(&id);
-    assert!(why.contains("never answered"), "{why}");
+    assert_ne!(bench.status(&id), Status::Blocked);
+    let issue = bench
+        .executor
+        .graph
+        .runs(step)
+        .unwrap()
+        .last()
+        .map(|run| run.issue.clone())
+        .unwrap_or_default();
+    assert!(issue.contains("never answered"), "{issue}");
+    assert!(!issue.starts_with("missing capability"), "{issue}");
     assert!(!bench.on_main(&id));
 }
 

@@ -162,7 +162,11 @@ impl DeliveryBench {
     /// The dev server of the steps never serves: the engine cannot take their captures.
     #[cfg(test)]
     pub(super) fn captures_fail(&mut self) {
-        self.executor.shoot = |_, _| Err("`npm run dev -- --port 4100` never answered".into());
+        self.executor.shoot = |_, _| {
+            Err(super::outputs::ShotFailure::Unserved(
+                "`npm run dev -- --port 4100` never answered".into(),
+            ))
+        };
     }
 
     /// The daemon restarts: everything in memory is lost, the journal and the backlog stay.

@@ -162,7 +162,7 @@ pub(super) struct Executor {
     capture: fn(PathBuf, String),
     /// Takes the captures of the step at a worktree into its proof folder, on its dev server
     /// (fb7c); why they could not be taken otherwise.
-    shoot: fn(&Path, &Path) -> Result<(), String>,
+    shoot: fn(&Path, &Path) -> Result<(), outputs::ShotFailure>,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -1332,8 +1332,14 @@ impl Executor {
                 &Self::outputs(&failed),
             );
         }
-        if let Some(cause) = self.take_captures(node, &worktree, &ledger, &mission)? {
-            return self.stop_for_capability(node, &card.id, &cause);
+        match self.take_captures(node, &worktree, &ledger, &mission)? {
+            Some(outputs::ShotFailure::Lacks(cause)) => {
+                return self.stop_for_capability(node, &card.id, &cause);
+            }
+            Some(outputs::ShotFailure::Unserved(cause)) => {
+                return self.stop_unserved(node, &card.id, &cause);
+            }
+            None => {}
         }
         if !self.supervised(node.id)
             && let Some((spent, limit)) = self.budget_use(node)
@@ -3413,6 +3419,29 @@ impl Executor {
         cause: &str,
     ) -> Result<(), tmrw_store::Error> {
         let issue = format!("{LACKS}{}", cause.replace('\n', " "));
+        self.stop_red(pr, session, issue)
+    }
+
+    /// The dev server of the step `pr` never answered: an ordinary failure, no capability missing.
+    fn stop_unserved(
+        &mut self,
+        pr: &TaskNode,
+        session: &str,
+        cause: &str,
+    ) -> Result<(), tmrw_store::Error> {
+        let issue = format!(
+            "the dev server of the step did not answer: {}",
+            cause.replace('\n', " ")
+        );
+        self.stop_red(pr, session, issue)
+    }
+
+    fn stop_red(
+        &mut self,
+        pr: &TaskNode,
+        session: &str,
+        issue: String,
+    ) -> Result<(), tmrw_store::Error> {
         self.log_line(&format!("[autonomy] node {} stopped: {issue}", pr.id.0));
         self.graph
             .finish(pr.id, false, Self::run_of(pr, session, &issue))?;
@@ -5415,7 +5444,7 @@ impl Executor {
         worktree: &Path,
         ledger: &MissionLedger,
         mission: &str,
-    ) -> Result<Option<String>, tmrw_store::Error> {
+    ) -> Result<Option<outputs::ShotFailure>, tmrw_store::Error> {
         if !Self::touches_ui(node) {
             return Ok(None);
         }
@@ -5428,11 +5457,11 @@ impl Executor {
             return Ok(None);
         }
         if !(self.browser)() {
-            return Ok(Some(
+            return Ok(Some(outputs::ShotFailure::Lacks(
                 "no browser on this machine to take the captures of the interface (no Chromium \
                  in PATH and none downloaded by tmrw)"
                     .to_owned(),
-            ));
+            )));
         }
         Ok(match (self.shoot)(worktree, &folder) {
             Ok(()) => {
@@ -5443,9 +5472,15 @@ impl Executor {
                 )?;
                 None
             }
-            Err(why) => Some(format!(
-                "the engine could not take the captures of the interface: {why}"
-            )),
+            Err(failure) => {
+                let cause = format!(
+                    "the engine could not take the captures of the interface: {failure}"
+                );
+                Some(match failure {
+                    outputs::ShotFailure::Lacks(_) => outputs::ShotFailure::Lacks(cause),
+                    outputs::ShotFailure::Unserved(_) => outputs::ShotFailure::Unserved(cause),
+                })
+            }
         })
     }
 

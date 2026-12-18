@@ -110,7 +110,9 @@ pub(super) fn missing_capability(text: &str) -> Option<String> {
     text.lines().rev().find_map(|line| {
         let line = plain(line);
         let rest = line.strip_prefix(MISSING_CAPABILITY)?.trim();
-        (!rest.is_empty()).then(|| rest.to_owned())
+        let refused = rest.contains("ERR_CONNECTION_REFUSED")
+            || rest.to_lowercase().contains("connection refused");
+        (!rest.is_empty() && !refused).then(|| rest.to_owned())
     })
 }
 
@@ -205,6 +207,25 @@ fn serve_page(mut stream: TcpStream, body: &str) {
         .and_then(|()| stream.write_all(body.as_bytes()));
 }
 
+/// Why the captures of a step could not be taken: the machine lacks something, or the dev server
+/// of the step never answered (which says nothing about the machine).
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum ShotFailure {
+    Lacks(String),
+    Unserved(String),
+}
+
+impl std::fmt::Display for ShotFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Lacks(cause) | Self::Unserved(cause) => f.write_str(cause),
+        }
+    }
+}
+
+/// How long the dev server of a step has to listen on its port before the captures.
+const DEV_SERVER_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
+
 /// The shots of the visual proof of a step of the interface, which the engine takes (fb7c).
 pub(super) const STEP_SHOTS: [&str; 3] = ["desktop.png", "mobile.png", "dark.png"];
 
@@ -240,6 +261,44 @@ impl DevServer {
         Ok(Self { command, port })
     }
 
+    /// Waits until the port answers; why it does not otherwise: the server `dev` exited, or the
+    /// delay `within` ran out.
+    fn wait_listening(
+        &self,
+        dev: &mut std::process::Child,
+        within: std::time::Duration,
+    ) -> Result<(), String> {
+        use std::net::{SocketAddr, TcpStream};
+        let start = std::time::Instant::now();
+        let addresses = [
+            SocketAddr::from(([127, 0, 0, 1], self.port)),
+            SocketAddr::from((std::net::Ipv6Addr::LOCALHOST, self.port)),
+        ];
+        loop {
+            let up = addresses.iter().any(|address| {
+                TcpStream::connect_timeout(address, std::time::Duration::from_millis(200)).is_ok()
+            });
+            if up {
+                return Ok(());
+            }
+            if let Ok(Some(status)) = dev.try_wait() {
+                return Err(format!(
+                    "`{}` exited ({status}) before listening on port {}",
+                    self.command, self.port
+                ));
+            }
+            if start.elapsed() >= within {
+                return Err(format!(
+                    "`{}` did not listen on port {} within {} s",
+                    self.command,
+                    self.port,
+                    within.as_secs()
+                ));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+    }
+
     /// The address the captures are taken at.
     pub(super) fn url(&self) -> String {
         format!("http://localhost:{}/", self.port)
@@ -249,15 +308,16 @@ impl DevServer {
 /// Takes the captures of the step at `worktree` into `folder` (desktop, mobile and dark): its dev
 /// server started on a free port, `tmrw capture` on its address, the server stopped after. Why
 /// they could not be taken otherwise.
-pub(super) fn shoot_step(worktree: &Path, folder: &Path) -> Result<(), String> {
+pub(super) fn shoot_step(worktree: &Path, folder: &Path) -> Result<(), ShotFailure> {
+    use ShotFailure::{Lacks, Unserved};
     use std::os::unix::process::CommandExt as _;
     let port = std::net::TcpListener::bind(("127.0.0.1", 0))
         .and_then(|listener| listener.local_addr())
-        .map_err(|error| format!("no free port: {error}"))?
+        .map_err(|error| Lacks(format!("no free port: {error}")))?
         .port();
-    let server = DevServer::of(worktree, port)?;
-    std::fs::create_dir_all(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
-    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let server = DevServer::of(worktree, port).map_err(Lacks)?;
+    std::fs::create_dir_all(folder).map_err(|error| Lacks(format!("{}: {error}", folder.display())))?;
+    let exe = std::env::current_exe().map_err(|error| Lacks(error.to_string()))?;
     let mut dev = std::process::Command::new("sh")
         .args(["-c", &server.command])
         .current_dir(worktree)
@@ -267,8 +327,20 @@ pub(super) fn shoot_step(worktree: &Path, folder: &Path) -> Result<(), String> {
         .stderr(std::process::Stdio::null())
         .process_group(0)
         .spawn()
-        .map_err(|error| format!("`{}` does not start: {error}", server.command))?;
-    // `tmrw capture` waits a minute for the server, then for each page to settle.
+        .map_err(|error| Lacks(format!("`{}` does not start: {error}", server.command)))?;
+    let kill = |dev: &mut std::process::Child| {
+        if let Ok(pid) = i32::try_from(dev.id()) {
+            let _ = nix::sys::signal::killpg(
+                nix::unistd::Pid::from_raw(pid),
+                nix::sys::signal::Signal::SIGKILL,
+            );
+        }
+        let _ = dev.wait();
+    };
+    if let Err(cause) = server.wait_listening(&mut dev, DEV_SERVER_WAIT) {
+        kill(&mut dev);
+        return Err(Unserved(cause));
+    }
     let shot = std::process::Command::new(exe)
         .arg("capture")
         .arg(server.url())
@@ -277,14 +349,8 @@ pub(super) fn shoot_step(worktree: &Path, folder: &Path) -> Result<(), String> {
         .current_dir(worktree)
         .stdin(std::process::Stdio::null())
         .output();
-    if let Ok(pid) = i32::try_from(dev.id()) {
-        let _ = nix::sys::signal::killpg(
-            nix::unistd::Pid::from_raw(pid),
-            nix::sys::signal::Signal::SIGKILL,
-        );
-    }
-    let _ = dev.wait();
-    let shot = shot.map_err(|error| format!("`tmrw capture` does not start: {error}"))?;
+    kill(&mut dev);
+    let shot = shot.map_err(|error| Lacks(format!("`tmrw capture` does not start: {error}")))?;
     let missing: Vec<&str> = STEP_SHOTS
         .into_iter()
         .filter(|name| !folder.join(name).is_file())
@@ -294,7 +360,7 @@ pub(super) fn shoot_step(worktree: &Path, folder: &Path) -> Result<(), String> {
         _ => {
             let said = String::from_utf8_lossy(&shot.stderr);
             let tail: Vec<&str> = said.lines().rev().take(3).collect();
-            Err(format!(
+            let cause = format!(
                 "`tmrw capture {}` on `{}` ({}) left no {}{}",
                 server.url(),
                 server.command,
@@ -304,7 +370,11 @@ pub(super) fn shoot_step(worktree: &Path, folder: &Path) -> Result<(), String> {
                     true => String::new(),
                     false => format!(": {}", tail.into_iter().rev().collect::<Vec<_>>().join(" ")),
                 }
-            ))
+            );
+            Err(match said.contains("ERR_CONNECTION_REFUSED") {
+                true => Unserved(cause),
+                false => Lacks(cause),
+            })
         }
     }
 }
@@ -1148,12 +1218,59 @@ mod tests {
     }
 
     #[test]
+    fn a_dev_server_is_waited_for_until_its_port_answers() {
+        let port = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let holder = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let listener = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            drop(listener);
+        });
+        let mut dev = std::process::Command::new("sleep").arg("5").spawn().unwrap();
+        let server = DevServer {
+            command: "sleep 5".into(),
+            port,
+        };
+        let waited = server.wait_listening(&mut dev, std::time::Duration::from_secs(5));
+        let _ = dev.kill();
+        let _ = dev.wait();
+        holder.join().unwrap();
+        assert_eq!(waited, Ok(()));
+    }
+
+    #[test]
+    fn a_dev_server_that_exits_before_listening_is_unserved() {
+        let port = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let mut dev = std::process::Command::new("true").spawn().unwrap();
+        let server = DevServer {
+            command: "true".into(),
+            port,
+        };
+        let start = std::time::Instant::now();
+        let waited = server.wait_listening(&mut dev, std::time::Duration::from_secs(5));
+        assert!(waited.unwrap_err().contains("exited"));
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+    }
+
+    #[test]
     fn the_last_line_of_a_step_names_the_capability_it_lacks() {
         assert_eq!(
             missing_capability("I did the rest.\n\n**MISSING CAPABILITY: Chromium**").as_deref(),
             Some("Chromium")
         );
         assert_eq!(missing_capability("All done."), None);
+        assert_eq!(
+            missing_capability("MISSING CAPABILITY: capture (net::ERR_CONNECTION_REFUSED)"),
+            None
+        );
         assert_eq!(missing_capability("MISSING CAPABILITY:"), None);
     }
 
