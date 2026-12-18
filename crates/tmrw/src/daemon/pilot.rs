@@ -126,7 +126,9 @@ fn fresh_wait(title: &str, deciding: bool) -> Why {
     } else {
         Why::new(
             PaceCode::Fresh,
-            format!("a new project goes one item at a time until its first delivery: {title} is in progress"),
+            format!(
+                "a new project goes one item at a time until its first delivery: {title} is in progress"
+            ),
         )
     };
     why.with([title.to_string()])
@@ -366,7 +368,7 @@ impl Pilot {
             ));
             return Ok(false);
         }
-        if let Err(e) = propose_design_base(&self.root) {
+        if let Err(e) = propose_design_base(&self.root, || super::level::in_force(&self.root)) {
             tracing::warn!(root = %self.root.display(), "design base ticket: {e}");
         }
         let Some((id, snapshot)) = self.read().await else {
@@ -973,6 +975,25 @@ impl Stop {
 /// The field of the item that frames the design base of a project.
 const DESIGN_BASE: &str = "design-base";
 
+/// The reason the pilot gives when it blocks the base to frame it with the person.
+const FRAME_WITH_YOU: &str = "à cadrer avec toi : choisir la direction visuelle et les jetons avant le premier ticket d'interface";
+
+/// The body of the base when the person frames it.
+const BODY_FRAMED: &str = "Le projet n'a pas de base de design. Avant le premier ticket d'interface : \
+    des jetons (couleurs, espacements, typographie, clair et sombre) et les \
+    composants de base (bouton, champ, liste, carte), en 2-3 directions \
+    montrées en captures, à choisir ensemble.";
+
+/// The body of the base when the pilot takes the recommended direction.
+const BODY_TAKEN: &str = "Le projet n'a pas de base de design. Avant le premier ticket d'interface : \
+    des jetons (couleurs, espacements, typographie, clair et sombre) et les \
+    composants de base (bouton, champ, liste, carte), dans la direction recommandée : sobre, \
+    lisible, cohérente avec ce que le projet montre déjà et avec ses tickets d'interface. \
+    Écris la direction retenue en une phrase en tête de ton compte rendu.";
+
+/// The direction the pilot takes on Autopilot.
+const RECOMMENDED: &str = "Sobre et lisible, cohérente avec le projet";
+
 /// The files that say a project already has a design base: tokens, a theme, base components.
 const DESIGN_FILES: [&str; 10] = [
     "tailwind.config.js",
@@ -990,7 +1011,11 @@ const DESIGN_FILES: [&str; 10] = [
 /// Before the first item of the interface of a project without a design base, the pilot files an
 /// item « tokens + base components » for the person to frame (« À toi »), and the items of the
 /// interface wait for it.
-fn propose_design_base(root: &Path) -> Result<(), tmrw_work::Error> {
+/// On Autopilot the base is filed to do and takes the recommended direction, which it says on its sheet.
+fn propose_design_base(
+    root: &Path,
+    level: impl FnOnce() -> tmrw_config::Level,
+) -> Result<(), tmrw_work::Error> {
     let store = TrackedStore::open(root);
     if !store.exists() || DESIGN_FILES.iter().any(|file| root.join(file).exists()) {
         return Ok(());
@@ -1009,36 +1034,80 @@ fn propose_design_base(root: &Path) -> Result<(), tmrw_work::Error> {
     if ui.is_empty() {
         return Ok(());
     }
-    let base = match items
+    let existing = items
         .iter()
-        .find(|item| item.fields.contains_key(DESIGN_BASE))
-    {
+        .find(|item| item.fields.contains_key(DESIGN_BASE));
+    let base = match existing {
         Some(base) if base.status == tmrw_work::Status::Done => return Ok(()),
-        Some(base) => base.id.clone(),
+        Some(base) => {
+            let framed = base.status == tmrw_work::Status::Blocked
+                && base
+                    .fields
+                    .get(super::transitions::BLOCKED)
+                    .map(String::as_str)
+                    == Some(FRAME_WITH_YOU);
+            if framed && level() == tmrw_config::Level::Autopilot {
+                take_recommended_direction(&store, &base.id)?;
+            }
+            base.id.clone()
+        }
         None => {
+            let taken = level() == tmrw_config::Level::Autopilot;
             let base = store.create_item(tmrw_work::NewItem {
                 title: "Jetons et composants de base".into(),
-                status: Some(tmrw_work::Status::Blocked),
-                body: "Le projet n'a pas de base de design. Avant le premier ticket d'interface : \
-                       des jetons (couleurs, espacements, typographie, clair et sombre) et les \
-                       composants de base (bouton, champ, liste, carte), en 2-3 directions \
-                       montrées en captures, à choisir ensemble."
-                    .into(),
+                status: Some(if taken {
+                    tmrw_work::Status::Todo
+                } else {
+                    tmrw_work::Status::Blocked
+                }),
+                body: if taken { BODY_TAKEN } else { BODY_FRAMED }.into(),
                 ..tmrw_work::NewItem::default()
             })?;
             store.update_item(&base.id, |item| {
                 item.fields.insert(DESIGN_BASE.to_owned(), "1".to_owned());
-                item.fields.insert(
-                    super::transitions::BLOCKED.to_owned(),
-                    "à cadrer avec toi : choisir la direction visuelle et les jetons avant le premier ticket d'interface".to_owned(),
-                );
+                if !taken {
+                    item.fields.insert(
+                        super::transitions::BLOCKED.to_owned(),
+                        FRAME_WITH_YOU.to_owned(),
+                    );
+                }
             })?;
+            if taken {
+                take_recommended_direction(&store, &base.id)?;
+            }
             base.id
         }
     };
     for item in ui.into_iter().filter(|item| !item.after.contains(&base)) {
         store.update_item(&item.id, |item| item.after.push(base.clone()))?;
     }
+    Ok(())
+}
+
+/// Takes the recommended direction of the base: to do, the block lifted, and the decision
+/// answered on the sheet, once.
+fn take_recommended_direction(store: &TrackedStore, id: &str) -> Result<(), tmrw_work::Error> {
+    const QUESTION: &str = "Direction visuelle de la base de design";
+    store.update_item(id, |item| {
+        item.status = tmrw_work::Status::Todo;
+        item.fields.remove(super::transitions::BLOCKED);
+        item.body = BODY_TAKEN.to_owned();
+    })?;
+    store.update_sheet(id, |sheet| {
+        if sheet.decisions.iter().any(|d| d.question == QUESTION) {
+            return;
+        }
+        sheet.decisions.push(tmrw_work::Decision {
+            question: QUESTION.into(),
+            options: vec![RECOMMENDED.into(), "Une autre direction, à cadrer avec toi".into()],
+            recommended: Some(RECOMMENDED.into()),
+            reversible: true,
+            answer: Some(RECOMMENDED.into()),
+            why: Some("Autopilote : décision réversible prise sur sa recommandation ; change-la sur la fiche si tu en veux une autre".into()),
+            due_at: None,
+            asked_by: None,
+        });
+    })?;
     Ok(())
 }
 
@@ -1775,8 +1844,8 @@ mod tests {
                 ..tmrw_work::NewItem::default()
             })
             .unwrap();
-        propose_design_base(dir.path()).unwrap();
-        propose_design_base(dir.path()).unwrap();
+        propose_design_base(dir.path(), || tmrw_config::Level::ValidateDeliveries).unwrap();
+        propose_design_base(dir.path(), || tmrw_config::Level::ValidateDeliveries).unwrap();
         let items = store.items().unwrap();
         let bases: Vec<_> = items
             .iter()
@@ -1797,8 +1866,88 @@ mod tests {
                 ..tmrw_work::NewItem::default()
             })
             .unwrap();
-        propose_design_base(other.path()).unwrap();
+        propose_design_base(other.path(), || tmrw_config::Level::ValidateDeliveries).unwrap();
         assert_eq!(store.items().unwrap().len(), 1, "a base exists");
+    }
+
+    #[test]
+    fn in_autopilot_the_design_base_takes_the_recommended_direction_and_says_it() {
+        use tmrw_config::Level;
+        let file_page = |dir: &Path| {
+            TrackedStore::open(dir)
+                .create_item(tmrw_work::NewItem {
+                    title: "Settings page".into(),
+                    status: Some(tmrw_work::Status::Todo),
+                    body: "## Files\n- web/page.tsx\n".into(),
+                    ..tmrw_work::NewItem::default()
+                })
+                .unwrap()
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(dir.path());
+        let page_id = file_page(dir.path()).id;
+        propose_design_base(dir.path(), || Level::Autopilot).unwrap();
+        propose_design_base(dir.path(), || Level::Autopilot).unwrap();
+        let items = store.items().unwrap();
+        let bases: Vec<_> = items
+            .iter()
+            .filter(|item| item.fields.contains_key(DESIGN_BASE))
+            .collect();
+        assert_eq!(bases.len(), 1);
+        let base = bases[0];
+        assert_eq!(base.status, tmrw_work::Status::Todo);
+        assert!(!base.fields.contains_key(super::super::transitions::BLOCKED));
+        assert!(!base.body.contains("choisir") && !base.body.contains("directions"));
+        assert_eq!(base.sheet.decisions.len(), 1);
+        let decision = &base.sheet.decisions[0];
+        assert!(decision.reversible);
+        assert_eq!(decision.answer.as_deref(), Some(RECOMMENDED));
+        assert_eq!(decision.recommended.as_deref(), Some(RECOMMENDED));
+        let page = items.iter().find(|item| item.id == page_id).unwrap();
+        assert_eq!(page.after, [base.id.clone()]);
+
+        let second = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(second.path());
+        file_page(second.path());
+        propose_design_base(second.path(), || Level::ValidateDeliveries).unwrap();
+        let blocked = store.items().unwrap();
+        let blocked = blocked
+            .iter()
+            .find(|i| i.fields.contains_key(DESIGN_BASE))
+            .unwrap();
+        assert_eq!(blocked.status, tmrw_work::Status::Blocked);
+        propose_design_base(second.path(), || Level::Autopilot).unwrap();
+        let items = store.items().unwrap();
+        let base = items.iter().find(|i| i.id == blocked.id).unwrap();
+        assert_eq!(base.status, tmrw_work::Status::Todo);
+        assert_eq!(base.sheet.decisions.len(), 1);
+
+        let third = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(third.path());
+        file_page(third.path());
+        propose_design_base(third.path(), || Level::ValidateDeliveries).unwrap();
+        let id = store
+            .items()
+            .unwrap()
+            .iter()
+            .find(|i| i.fields.contains_key(DESIGN_BASE))
+            .unwrap()
+            .id
+            .clone();
+        store
+            .update_item(&id, |item| {
+                item.fields.insert(
+                    super::super::transitions::BLOCKED.to_owned(),
+                    "autre raison".into(),
+                );
+            })
+            .unwrap();
+        propose_design_base(third.path(), || Level::Autopilot).unwrap();
+        let items = store.items().unwrap();
+        assert_eq!(
+            items.iter().find(|i| i.id == id).unwrap().status,
+            tmrw_work::Status::Blocked
+        );
     }
 
     fn put_item(root: &Path, id: &str, rank: &str, status: &str, after: &str, title: &str) {
@@ -2129,7 +2278,10 @@ mod tests {
         let why = pilot.idle_reason();
         assert_eq!(why.code, PaceCode::Decision);
         assert_eq!(why.params, ["Alpha"]);
-        assert!(why.sentence.contains("waits for your decision: merge of Alpha"));
+        assert!(
+            why.sentence
+                .contains("waits for your decision: merge of Alpha")
+        );
         assert!(!why.sentence.contains("limit of items in progress"));
     }
 
