@@ -342,6 +342,8 @@ struct LastTurn {
     /// How many messages the call sent and the last of them.
     count: usize,
     last: Option<SharedMessage>,
+    /// The thinking blocks of the call that failed the prefix check.
+    mismatches: usize,
 }
 
 impl LastTurn {
@@ -354,6 +356,7 @@ impl LastTurn {
             blocks: turn.messages.block_count(),
             count: turn.messages.len(),
             last: turn.messages.last().cloned(),
+            mismatches: 0,
         }
     }
 
@@ -390,13 +393,23 @@ impl CacheTracker {
     ) -> Option<CacheMiss> {
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
         last.retain(|_, last| now.saturating_duration_since(last.at) < RETENTION);
-        let previous = last.insert(turn.key, LastTurn::of(turn, now));
+        let this = LastTurn {
+            mismatches: prefix_mismatches,
+            ..LastTurn::of(turn, now)
+        };
+        let previous = last.insert(turn.key, this);
         let idle = previous
             .as_ref()
             .map(|previous| now.saturating_duration_since(previous.at));
         let idle_secs = idle.map(|idle| idle.as_secs());
         let miss = |cause| Some(CacheMiss { cause, idle_secs });
-        if prefix_mismatches > 0 {
+        // The same stale blocks, already in the entry this call read, cost nothing more: only new
+        // ones, or a call that read nothing, are a miss (after a resume, every later turn would
+        // count as one).
+        let known = previous.as_ref().map_or(0, |previous| previous.mismatches);
+        if prefix_mismatches > 0
+            && (usage.cache_read_input_tokens == 0 || prefix_mismatches > known)
+        {
             return miss(MissCause::PrefixMismatch);
         }
         if usage.cache_read_input_tokens > 0 {
@@ -723,6 +736,20 @@ mod tests {
         stale.stale_thinking = 2;
         let causes = run(&[(0, call(1, 1, 5_000)), (1, stale), (2, call(1, 1, 5_800))]);
         assert_eq!(causes[1], Some(MissCause::PrefixMismatch));
+        assert_eq!(causes[2], None);
+    }
+
+    #[test]
+    fn the_same_stale_blocks_read_again_from_the_cache_are_no_new_miss() {
+        // A resume: the first call rewrites everything, the next ones read it back with the same
+        // stale blocks inside the entry.
+        let stale = |tokens| Call {
+            stale_thinking: 47,
+            ..call(1, 1, tokens)
+        };
+        let causes = run(&[(0, stale(150_000)), (1, stale(153_000)), (2, stale(156_000))]);
+        assert_eq!(causes[0], Some(MissCause::PrefixMismatch));
+        assert_eq!(causes[1], None);
         assert_eq!(causes[2], None);
     }
 
