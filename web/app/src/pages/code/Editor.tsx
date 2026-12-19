@@ -23,12 +23,12 @@ import type { Buffer } from "./workspace";
 const style = HighlightStyle.define([
   {
     tag: [tags.comment, tags.docComment],
-    color: "var(--faint)",
+    color: "var(--syn-comment)",
     fontStyle: "italic",
   },
   {
-    tag: [tags.string, tags.special(tags.string), tags.regexp],
-    color: "var(--ok)",
+    tag: [tags.string, tags.special(tags.string), tags.regexp, tags.escape, tags.monospace],
+    color: "var(--syn-string)",
   },
   {
     tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.modifier],
@@ -36,24 +36,29 @@ const style = HighlightStyle.define([
     fontWeight: "600",
   },
   {
-    tag: [tags.typeName, tags.className, tags.namespace],
-    color: "var(--tk-t)",
+    tag: [tags.typeName, tags.className, tags.namespace, tags.tagName],
+    color: "var(--syn-type)",
   },
-  { tag: [tags.number, tags.bool, tags.null], color: "var(--warn)" },
-  {
-    tag: [tags.attributeName, tags.meta, tags.annotation],
-    color: "var(--muted)",
-  },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom], color: "var(--syn-number)" },
+  { tag: [tags.meta, tags.annotation], color: "var(--syn-comment)" },
   {
     tag: [tags.heading, tags.strong],
     color: "var(--strong)",
     fontWeight: "600",
   },
+  { tag: tags.emphasis, fontStyle: "italic" },
   {
-    tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.macroName],
-    color: "var(--tk-f)",
+    tag: [
+      tags.function(tags.variableName),
+      tags.function(tags.propertyName),
+      tags.macroName,
+      tags.attributeName,
+    ],
+    color: "var(--syn-fn)",
   },
-  { tag: tags.monospace, color: "var(--ok)" },
+  { tag: [tags.link, tags.url], color: "var(--syn-type)", textDecoration: "underline" },
+  { tag: tags.inserted, color: "var(--ok)" },
+  { tag: [tags.deleted, tags.invalid], color: "var(--bad)" },
 ]);
 
 /** A language is its own chunk: the editor loads fast, the grammar of the open file follows. */

@@ -143,26 +143,47 @@
   color: var(--strong);
   font-weight: 600;
 }
-.md .tok-keyword,
-.md .tok-operator {
+/* Coloration du code, partout où les classes tok-* de lezer arrivent : blocs du fil, diffs, aperçu d'un fichier. */
+.tok-keyword,
+.tok-operator {
   color: var(--strong);
 }
-.md .tok-keyword {
+.tok-keyword {
   font-weight: 600;
 }
-.md .tok-comment {
-  color: var(--faint);
+.tok-comment {
+  color: var(--syn-comment);
   font-style: italic;
 }
-.md :is(.tok-string, .tok-string2) {
-  color: var(--run);
+.tok-meta {
+  color: var(--syn-comment);
 }
-.md :is(.tok-number, .tok-bool, .tok-atom) {
-  color: var(--warn);
+:is(.tok-string, .tok-string2) {
+  color: var(--syn-string);
 }
-.md :is(.tok-typeName, .tok-className, .tok-namespace, .tok-macroName) {
+:is(.tok-number, .tok-bool, .tok-atom) {
+  color: var(--syn-number);
+}
+:is(.tok-typeName, .tok-className, .tok-namespace, .tok-tagName) {
+  color: var(--syn-type);
+}
+:is(.tok-function, .tok-macroName, .tok-attributeName) {
+  color: var(--syn-fn);
+}
+:is(.tok-heading, .tok-strong) {
   color: var(--strong);
+  font-weight: 600;
 }
-.md :is(.tok-propertyName, .tok-meta) {
-  color: var(--muted);
+.tok-emphasis {
+  font-style: italic;
+}
+:is(.tok-link, .tok-url) {
+  color: var(--syn-type);
+  text-decoration: underline;
+}
+.tok-inserted {
+  color: var(--ok);
+}
+:is(.tok-deleted, .tok-invalid) {
+  color: var(--bad);
 }

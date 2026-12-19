@@ -71,6 +71,12 @@
   --p1: #f472b6;
   --p2: #fb923c;
   --p3: #38bdf8;
+  /* Coloration du code (contraste AA sur --surface-2 et sur les fonds d'ajout et de suppression d'un diff). */
+  --syn-comment: #9898a2;
+  --syn-string: var(--run);
+  --syn-number: var(--warn);
+  --syn-type: var(--p3);
+  --syn-fn: #c4b5fd;
   /* États d'un élément de travail : une seule couleur par état, partout (badge, ligne, carte, Kanban). */
   --st-you: var(--warn);
   --st-run: var(--run);
@@ -166,6 +172,9 @@
     --p1: #db2777;
     --p2: #ea580c;
     --p3: #0369a1;
+    --syn-comment: var(--muted);
+    --syn-string: #115e59;
+    --syn-fn: #6d28d9;
     --shadow-panel: -12px 0 32px rgba(0, 0, 0, 0.08);
     color-scheme: light;
   }
@@ -199,6 +208,9 @@
   --p1: #db2777;
   --p2: #ea580c;
   --p3: #0369a1;
+  --syn-comment: var(--muted);
+  --syn-string: #115e59;
+  --syn-fn: #6d28d9;
   --shadow-panel: -12px 0 32px rgba(0, 0, 0, 0.08);
   color-scheme: light;
 }
@@ -231,6 +243,8 @@
   --p1: #f9a8d4;
   --p2: #fdba74;
   --p3: #7dd3fc;
+  --syn-comment: var(--faint);
+  --syn-fn: #ddd6fe;
   color-scheme: dark;
 }
 
