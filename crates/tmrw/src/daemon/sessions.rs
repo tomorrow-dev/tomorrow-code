@@ -180,13 +180,16 @@ pub(crate) fn worker_args(args: impl Iterator<Item = String>, prompt: Option<&st
     let mut prompt = prompt;
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--bg" | "--background" | "--fork-session" => {}
-            "--resume" | "-r" | "--session-id" | "--name" | "-n" => {
+            // `-c` and `--from-pr` name a session as `--resume` does: kept beside the `--resume`
+            // of the worker, clap refuses the pair and the worker dies before it listens.
+            "--bg" | "--background" | "--fork-session" | "-c" | "--continue" => {}
+            "--resume" | "-r" | "--session-id" | "--name" | "-n" | "--from-pr" => {
                 let _ = args.next_if(|next| !next.starts_with('-'));
             }
             _ if arg.starts_with("--resume=")
                 || arg.starts_with("--session-id=")
-                || arg.starts_with("--name=") => {}
+                || arg.starts_with("--name=")
+                || arg.starts_with("--from-pr=") => {}
             _ if prompt == Some(arg.as_str()) => prompt = None,
             _ => kept.push(arg),
         }
