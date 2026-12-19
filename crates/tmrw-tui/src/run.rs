@@ -153,7 +153,9 @@ async fn drive<W: Write>(
             if !app.detaches() {
                 return Ok(());
             }
-            terminal.backend_mut().write_all(crate::host::DETACH_REQUEST)?;
+            terminal
+                .backend_mut()
+                .write_all(crate::host::DETACH_REQUEST)?;
             terminal.backend_mut().flush()?;
         }
         let mut commands = Vec::new();

@@ -747,7 +747,11 @@ mod tests {
             stale_thinking: 47,
             ..call(1, 1, tokens)
         };
-        let causes = run(&[(0, stale(150_000)), (1, stale(153_000)), (2, stale(156_000))]);
+        let causes = run(&[
+            (0, stale(150_000)),
+            (1, stale(153_000)),
+            (2, stale(156_000)),
+        ]);
         assert_eq!(causes[0], Some(MissCause::PrefixMismatch));
         assert_eq!(causes[1], None);
         assert_eq!(causes[2], None);

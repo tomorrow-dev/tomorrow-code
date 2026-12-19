@@ -55,7 +55,9 @@ pub(super) fn without_detach(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
 }
 
 fn find(bytes: &[u8], needle: &[u8]) -> Option<usize> {
-    bytes.windows(needle.len()).position(|window| window == needle)
+    bytes
+        .windows(needle.len())
+        .position(|window| window == needle)
 }
 
 async fn attach(
@@ -108,11 +110,11 @@ async fn attach(
         let _ = writeln!(
             err,
             "Attached to {} ({}){}. Ctrl+Z to detach.",
-        short(&id),
-        card["name"].as_str().unwrap_or_default(),
-        paths
-            .host()
-            .map_or_else(String::new, |host| format!(" on {host}"))
+            short(&id),
+            card["name"].as_str().unwrap_or_default(),
+            paths
+                .host()
+                .map_or_else(String::new, |host| format!(" on {host}"))
         );
     }
     let (mut read, mut write) = client.into_stream();

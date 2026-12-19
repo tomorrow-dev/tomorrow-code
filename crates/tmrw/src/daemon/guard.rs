@@ -310,7 +310,8 @@ impl Guardian {
                 use std::os::unix::process::ExitStatusExt;
                 // Before the end is told: the next step must find the ports and the memory free.
                 stop_tree();
-                let mut end = json!({ "exit": status.code().unwrap_or(-1), "signal": status.signal() });
+                let mut end =
+                    json!({ "exit": status.code().unwrap_or(-1), "signal": status.signal() });
                 // No daemon ever read it: what the program said goes with its end.
                 if daemon.is_none() && !hung_up {
                     drain(&master, &mut kept);

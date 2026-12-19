@@ -1017,8 +1017,7 @@ async fn run() -> ExitCode {
 async fn attached(cli: &Cli) -> Option<i32> {
     let dirs = tmrw_config::Dirs::from_env().ok()?;
     let paths = tmrw::daemon::DaemonPaths::from_dirs(&dirs, None);
-    tmrw::daemon::sessions::attached(cli, &dirs, &paths, &mut io::stdout(), &mut io::stderr())
-        .await
+    tmrw::daemon::sessions::attached(cli, &dirs, &paths, &mut io::stdout(), &mut io::stderr()).await
 }
 
 /// Runs a command of the daemon's sessions with the folders of tmrw and the daemon's paths.
