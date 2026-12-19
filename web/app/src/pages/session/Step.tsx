@@ -1,4 +1,15 @@
-import { createSignal, For, type JSX, Match, Show, Switch, untrack } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
 import type { BodyPart } from "../../gen/BodyPart";
 import type { DiffLine } from "../../gen/DiffLine";
 import type { Step } from "../../gen/Step";
@@ -6,6 +17,7 @@ import { locale, t } from "../../i18n";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { defineActions } from "../../ui/actions";
+import { litLines, Toks } from "./Markdown";
 import { setDiffOpen, setPreviewPath } from "./previewState";
 import { Rich } from "./Rich";
 import { shortPaths } from "./store";
@@ -34,14 +46,62 @@ export function splitSides(lines: DiffLine[]): [string, string][][] {
   return [L, R];
 }
 
-function Diff(props: { hunk: string; lines: DiffLine[] }) {
+/** Two columns, each highlighted for the language of `path` once `seen`. */
+export function Split(props: { lines: DiffLine[]; path: string; seen?: boolean; hidden?: boolean }) {
+  const sides = createMemo(() => splitSides(props.lines));
+  const shown = () => props.seen !== false;
+  const lit = [
+    litLines(
+      () => props.path,
+      () => (shown() ? (sides()[0] ?? []).map((x) => x[1]) : null),
+    ),
+    litLines(
+      () => props.path,
+      () => (shown() ? (sides()[1] ?? []).map((x) => x[1]) : null),
+    ),
+  ];
+  return (
+    <div class="split" hidden={props.hidden}>
+      <For each={sides()}>
+        {(side, s) => (
+          <div>
+            <For each={side}>
+              {([c, h], i) => (
+                <span class={c}>
+                  <Toks spans={lit[s()]?.()?.[i()]} text={h} />
+                </span>
+              )}
+            </For>
+          </div>
+        )}
+      </For>
+    </div>
+  );
+}
+
+/** The diff of an edit, colored for the language of `path` once it first shows. */
+function Diff(props: { hunk: string; lines: DiffLine[]; path: string }) {
+  let box!: HTMLDivElement;
   const [split, setSplit] = createSignal(false);
+  const [seen, setSeen] = createSignal(false);
+  onMount(() => {
+    const io = new IntersectionObserver(([e]) => {
+      if (!e?.isIntersecting) return;
+      setSeen(true);
+      io.disconnect();
+    });
+    io.observe(box);
+    onCleanup(() => io.disconnect());
+  });
   const cls = (k: DiffLine["kind"]) => (k === "added" ? "a" : k === "removed" ? "d" : "");
-  const sides = () => splitSides(props.lines);
+  const lit = litLines(
+    () => props.path,
+    () => (seen() && !split() ? props.lines.map((l) => l.text) : null),
+  );
   const added = () => props.lines.filter((l) => l.kind === "added").length;
   const removed = () => props.lines.filter((l) => l.kind === "removed").length;
   return (
-    <div class="diffbox">
+    <div class="diffbox" ref={box}>
       <p class="diff-said">{t("session.diff_said", { a: added(), d: removed() })}</p>
       <div class="diff-tools">
         <div class="seg" role="group" aria-label={t("session.diff_view")}>
@@ -55,17 +115,15 @@ function Diff(props: { hunk: string; lines: DiffLine[] }) {
       </div>
       <pre class="diff" hidden={split()}>
         <span class="hunk">{props.hunk}</span>
-        <For each={props.lines}>{(l) => <span class={cls(l.kind)}>{l.text}</span>}</For>
-      </pre>
-      <div class="split" hidden={!split()}>
-        <For each={sides()}>
-          {(side) => (
-            <div>
-              <For each={side}>{([c, h]) => <span class={c}>{h}</span>}</For>
-            </div>
+        <For each={props.lines}>
+          {(l, i) => (
+            <span class={cls(l.kind)}>
+              <Toks spans={lit()?.[i()]} text={l.text} />
+            </span>
           )}
         </For>
-      </div>
+      </pre>
+      <Split lines={props.lines} path={props.path} seen={seen() && split()} hidden={!split()} />
     </div>
   );
 }
@@ -102,7 +160,8 @@ function Raw(props: { text: string }) {
   );
 }
 
-export function Part(props: { p: BodyPart }) {
+/** One part of a step's body; `path`, the file the step read or changed, colors its diffs. */
+export function Part(props: { p: BodyPart; path?: string }) {
   return (
     <Switch>
       <Match when={props.p.part === "text" ? (props.p as Extract<BodyPart, { part: "text" }>) : null}>
@@ -116,7 +175,7 @@ export function Part(props: { p: BodyPart }) {
         {(x) => <Raw text={x().text} />}
       </Match>
       <Match when={props.p.part === "diff" ? (props.p as Extract<BodyPart, { part: "diff" }>) : null}>
-        {(x) => <Diff hunk={x().hunk} lines={x().lines} />}
+        {(x) => <Diff hunk={x().hunk} lines={x().lines} path={props.path ?? x().hunk} />}
       </Match>
       <Match when={props.p.part === "terminal" ? (props.p as Extract<BodyPart, { part: "terminal" }>) : null}>
         {(x) => (
@@ -291,7 +350,9 @@ export function StepView(props: { step: Step }) {
           {side()}
         </summary>
         <div class="body">
-          <For each={props.step.body}>{(p) => <Part p={p} />}</For>
+          <For each={props.step.body}>
+            {(p) => <Part p={p} path={props.step.kind === "edit" ? editPath(props.step) : undefined} />}
+          </For>
         </div>
       </details>
     </>

@@ -91,7 +91,7 @@
 .code-view .s {
   color: var(--muted);
 }
-.code-view .l span {
+.code-view .l > span {
   color: var(--text);
 }
 

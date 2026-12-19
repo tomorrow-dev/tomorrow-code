@@ -1,4 +1,5 @@
 import {
+  type Accessor,
   createContext,
   createEffect,
   createMemo,
@@ -8,6 +9,7 @@ import {
   Show,
   useContext,
 } from "solid-js";
+import { languageOfPath } from "../../core/languages";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
@@ -17,6 +19,36 @@ import "./markdown.css";
 import { Spans } from "./Rich";
 
 type Lit = { v: string; spans: [string, string][] };
+type Toked = [string, string][];
+
+/** A line of code: its highlighted spans once they are there, else its plain text. */
+export function Toks(props: { spans: Toked | null | undefined; text: string }) {
+  return (
+    <Show when={props.spans} fallback={props.text}>
+      {(s) => <For each={s()}>{([text, cls]) => (cls ? <span class={cls}>{text}</span> : text)}</For>}
+    </Show>
+  );
+}
+
+/**
+ * The lines of a file's code highlighted for the language of its path, once the grammar has loaded; null until then,
+ * for a file no grammar knows, or while `lines` gives null (not shown yet).
+ */
+export function litLines(path: () => string, lines: () => string[] | null): Accessor<Toked[] | null> {
+  const [lit, setLit] = createSignal<Toked[] | null>(null);
+  let pass = 0;
+  createEffect(() => {
+    const lang = languageOfPath(path());
+    const code = lines();
+    const mine = ++pass;
+    setLit(null);
+    if (!lang || !code) return;
+    void import("./highlight")
+      .then((m) => m.highlightLines(code.join("\n"), lang.name))
+      .then((spans) => mine === pass && setLit(spans));
+  });
+  return lit;
+}
 /** The last highlighting done: a block that streams is built again at each piece and starts from it. */
 let last: Lit | null = null;
 

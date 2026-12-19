@@ -1245,7 +1245,7 @@ pre.code,
   color: var(--faint);
   border-bottom: 1px solid var(--border);
 }
-.diff span {
+.diff > span {
   display: block;
   padding: 0 var(--sp-3);
   white-space: pre;
@@ -2202,7 +2202,7 @@ button.item:hover {
 .split > div + div {
   border-left: 1px solid var(--border);
 }
-.split span {
+.split > div > span {
   display: block;
   padding: 0 10px;
   white-space: pre;
