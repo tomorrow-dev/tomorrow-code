@@ -1996,3 +1996,9 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 
 - Allumer le pilote d'un projet en « Toujours » (`tmrw autopilot on always`, `SetPilot` du web et de l'API) choisit le niveau « Autopilote » du projet : `level: autopilot` et `merge: auto` dans le fichier utilisateur, et les livraisons aux preuves vertes fusionnent seules. La règle de confiance D4a (`HOLD_TRUST`) ne retient plus ses fusions.
 - « Je valide » (`on validate`) reste le mode où chaque fusion est demandée ; « Le jour » ne change pas le niveau. Choisir ensuite un autre niveau l'emporte. Code : `daemon/level.rs` (`follow_pilot`).
+
+## Une session de terminal tourne dans le daemon (2026-12-19, précise « Fermer » du 2026-12-11)
+
+- `tmrw` dans un terminal, daemon à portée, démarre la session dans un worker du daemon (gardien pty, comme `--bg`) et ce terminal s'y attache, sans rien annoncer. Fermer le terminal ne fait que détacher : le tour, les commandes Bash et les réveils continuent, sans reprise depuis le journal ni réécriture du cache. `tmrw -c` ou `--resume <id>` d'une session qui tourne s'y rattache.
+- Dans un worker, `/background` et quitter avec du travail en cours (« Continuer en arrière-plan ») détachent le terminal (`ESC ] 7503 BEL`, filtré de la relecture) ; quitter sans travail en cours finit la session ; Ctrl+Z détache.
+- Le terminal garde la session lui-même avec `--no-daemon`, `-p`, `--worktree`, `--tmux`, `-C`, `--from-pr`, `--fork-session`, le sélecteur de `--resume`, un `-c` sans conversation, un identifiant transmis par descripteur, ou un daemon injoignable ou plus ancien. Code : `daemon/sessions.rs` (`attached`), `daemon/attach.rs`.

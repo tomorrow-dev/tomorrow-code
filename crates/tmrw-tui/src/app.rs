@@ -2392,6 +2392,23 @@ impl App {
         self.has_work() && !self.stop_on_leave
     }
 
+    /// In a worker of the daemon, `/background` and leaving with work in flight let the attached
+    /// terminal go: the session stays on its worker, the screen too, for the next attach. True
+    /// when the leaving is taken back that way.
+    pub(crate) fn detaches(&mut self) -> bool {
+        let detaches = std::env::var_os("TMRW_JOB_ID").is_some()
+            && match self.exit {
+                Exit::Background => true,
+                Exit::Closed => self.leaves_work(),
+                _ => false,
+            };
+        if detaches {
+            self.quit = false;
+            self.exit = Exit::Closed;
+        }
+        detaches
+    }
+
     /// The user leaves and `exit` says what becomes of the session.
     pub(crate) fn leave_with(&mut self, exit: Exit) {
         self.exit = exit;

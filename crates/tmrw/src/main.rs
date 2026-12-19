@@ -1005,8 +1005,19 @@ async fn run() -> ExitCode {
             })
             .await
         }
-        None => session(cli).await,
+        None => match attached(&cli).await {
+            Some(code) => ExitCode::from(code as u8),
+            None => session(cli).await,
+        },
     }
+}
+
+/// The terminal session runs in a worker of the daemon when it can, this terminal attached to it:
+/// closing the terminal leaves it running. `None`: the terminal runs it itself.
+async fn attached(cli: &Cli) -> Option<i32> {
+    let dirs = tmrw_config::Dirs::from_env().ok()?;
+    let paths = tmrw::daemon::DaemonPaths::from_dirs(&dirs, None);
+    tmrw::daemon::sessions::attached(cli, &dirs, &paths, &mut io::stdout(), &mut io::stderr()).await
 }
 
 /// Runs a command of the daemon's sessions with the folders of tmrw and the daemon's paths.

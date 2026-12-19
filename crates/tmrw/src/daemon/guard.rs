@@ -186,6 +186,11 @@ impl Guardian {
         loop {
             match self.adopt() {
                 Ok(adopted) => return Ok((adopted, process)),
+                // The program ended before a daemon took it, and its guardian with it: its end
+                // tells why, where the socket that is gone would only say « No such file ».
+                Err(error) if matches!(process.try_wait(), Ok(Some(_))) => {
+                    return Err(self.ended_at_start().unwrap_or(error));
+                }
                 Err(error) if Instant::now() >= deadline => {
                     let _ = process.start_kill();
                     return Err(error);
@@ -247,6 +252,22 @@ impl Guardian {
         })
     }
 
+    /// Why a program ended before any daemon took it over: its end and the last lines it wrote.
+    fn ended_at_start(&self) -> Option<io::Error> {
+        let text = self.end_line()?;
+        let output = text
+            .lines()
+            .find_map(|line| serde_json::from_str::<Value>(line).ok())
+            .and_then(|end| end["output"].as_str().map(str::to_owned))
+            .unwrap_or_default();
+        let mut message = format!("the session ended as it started ({})", exit_cause(&text));
+        if !output.is_empty() {
+            message.push_str(":\n");
+            message.push_str(&output);
+        }
+        Some(io::Error::other(message))
+    }
+
     /// Whether the program of a guardian that is gone succeeded, when it left its end.
     pub fn ended(&self) -> Option<bool> {
         Some(exit_success(&self.end_line()?))
@@ -289,10 +310,16 @@ impl Guardian {
                 use std::os::unix::process::ExitStatusExt;
                 // Before the end is told: the next step must find the ports and the memory free.
                 stop_tree();
-                let end = format!(
-                    "{}\n",
-                    json!({ "exit": status.code().unwrap_or(-1), "signal": status.signal() })
-                );
+                let mut end =
+                    json!({ "exit": status.code().unwrap_or(-1), "signal": status.signal() });
+                // No daemon ever read it: what the program said goes with its end.
+                if daemon.is_none() && !hung_up {
+                    drain(&master, &mut kept);
+                }
+                if daemon.is_none() && !kept.is_empty() {
+                    end["output"] = json!(plain_tail(kept.make_contiguous()));
+                }
+                let end = format!("{end}\n");
                 let _ = std::fs::write(self.exit_file(), &end);
                 if let Some(daemon) = &mut daemon {
                     let _ = daemon.write_all(end.as_bytes());
@@ -350,6 +377,49 @@ impl Guardian {
             }
         }
     }
+}
+
+/// Reads what the terminal still holds of a program that ended, into what the guardian kept.
+fn drain(master: &impl AsFd, kept: &mut VecDeque<u8>) {
+    let mut buf = [0u8; 8192];
+    loop {
+        let mut fds = [PollFd::new(master.as_fd(), PollFlags::POLLIN)];
+        if !matches!(poll(&mut fds, PollTimeout::ZERO), Ok(ready) if ready > 0) {
+            return;
+        }
+        match nix::unistd::read(master.as_fd(), &mut buf) {
+            Ok(read) if read > 0 => {
+                kept.extend(&buf[..read]);
+                let over = kept.len().saturating_sub(KEPT);
+                kept.drain(..over);
+            }
+            _ => return,
+        }
+    }
+}
+
+/// The last lines of what a program wrote on its terminal, without the escape sequences.
+fn plain_tail(raw: &[u8]) -> String {
+    const BYTES: usize = 4096;
+    const LINES: usize = 12;
+    let text = String::from_utf8_lossy(&raw[raw.len().saturating_sub(BYTES)..]);
+    let mut plain = String::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            if chars.next() == Some('[') {
+                while chars.next().is_some_and(|c| !c.is_ascii_alphabetic()) {}
+            }
+        } else if c == '\n' || !c.is_control() {
+            plain.push(c);
+        }
+    }
+    let lines: Vec<&str> = plain
+        .lines()
+        .map(str::trim_end)
+        .filter(|line| !line.is_empty())
+        .collect();
+    lines[lines.len().saturating_sub(LINES)..].join("\n")
 }
 
 /// The processes whose parent is this one, with the letter of their state.
@@ -469,6 +539,15 @@ pub async fn wait_end(link: UnixStream, guardian: Guardian) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_a_program_said_before_it_died_is_kept_plain() {
+        let raw = b"\x1b[1m\x1b[31merror:\x1b[0m the argument '--resume' cannot be used with '--continue'\r\n\r\nUsage: tmrw\r\n";
+        assert_eq!(
+            plain_tail(raw),
+            "error: the argument '--resume' cannot be used with '--continue'\nUsage: tmrw"
+        );
+    }
 
     #[test]
     fn an_end_without_exit_code_was_a_signal() {

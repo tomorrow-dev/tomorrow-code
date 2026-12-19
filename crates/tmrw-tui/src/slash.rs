@@ -1473,13 +1473,7 @@ impl SlashCommand for Background {
     }
 
     fn run(&self, app: &mut App, _args: &str) {
-        if std::env::var_os("TMRW_JOB_ID").is_some() {
-            app.notice(
-                Level::Warning,
-                "This session already runs in the background.",
-            );
-            return;
-        }
+        // In a worker of the daemon, it lets the attached terminal go (`App::detaches`).
         app.leave_with(crate::host::Exit::Background);
     }
 }

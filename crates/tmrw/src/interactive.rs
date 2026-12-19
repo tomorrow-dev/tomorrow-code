@@ -878,6 +878,18 @@ mod tests {
     }
 
     #[test]
+    fn a_session_continued_with_dash_c_resumes_without_it() {
+        for continued in ["-c", "--continue", "--from-pr", "--from-pr=12"] {
+            let options = [continued, "--model", "opus"].map(str::to_owned);
+            assert_eq!(
+                switch_args("s1", "pro", options.into_iter(), None),
+                ["--resume", "s1", "--model", "opus", "--account=pro"],
+                "{continued}"
+            );
+        }
+    }
+
+    #[test]
     fn the_status_names_the_servers_that_connect_and_goes_when_none_does() {
         let mut progress = Progress::default();
         assert_eq!(status(&progress), None);

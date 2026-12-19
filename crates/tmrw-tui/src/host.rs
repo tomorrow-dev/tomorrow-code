@@ -35,6 +35,11 @@ pub enum Switch {
     Branch(String),
 }
 
+/// What a worker of the daemon writes on its terminal to have the terminal attached to it let go
+/// (`/background`, or leaving with work in flight): `ESC ] 7503 BEL`, which no terminal shows. The
+/// session goes on in the worker.
+pub const DETACH_REQUEST: &[u8] = b"\x1b]7503\x07";
+
 /// What becomes of the session when the screen closes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Exit {
