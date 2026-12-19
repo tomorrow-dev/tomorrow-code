@@ -1,38 +1,34 @@
-import { classHighlighter, highlightCode } from "@lezer/highlight";
+import { classHighlighter, highlightCode, tagHighlighter, tags } from "@lezer/highlight";
+import { grammar, languageOf } from "../../core/languages";
 
-type Parser = { parse(code: string): Parameters<typeof highlightCode>[1] };
+/** The classes of lezer, plus the tags it leaves without one: tag and attribute names, function names. */
+const HIGHLIGHTERS = [
+  classHighlighter,
+  tagHighlighter([
+    { tag: tags.tagName, class: "tok-tagName" },
+    { tag: tags.attributeName, class: "tok-attributeName" },
+    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], class: "tok-function" },
+  ]),
+];
 
-/** A grammar is its own chunk, loaded when a block of that language first shows. */
-const GRAMMARS: Record<string, () => Promise<Parser>> = {
-  rust: async () => (await import("@codemirror/lang-rust")).rustLanguage.parser,
-  json: async () => (await import("@codemirror/lang-json")).jsonLanguage.parser,
-  ts: async () => (await import("@codemirror/lang-javascript")).typescriptLanguage.parser,
-  tsx: async () => (await import("@codemirror/lang-javascript")).tsxLanguage.parser,
-  js: async () => (await import("@codemirror/lang-javascript")).javascriptLanguage.parser,
-  jsx: async () => (await import("@codemirror/lang-javascript")).jsxLanguage.parser,
-};
-const ALIASES: Record<string, string> = {
-  rs: "rust",
-  typescript: "ts",
-  javascript: "js",
-  mjs: "js",
-  cjs: "js",
-  jsonc: "json",
-};
-
-/** The code as spans of `[text, classes]`, `tok-*` classes from lezer; null for an unknown language. */
-export async function highlight(code: string, lang: string): Promise<[string, string][] | null> {
-  const key = lang.toLowerCase();
-  const load = GRAMMARS[ALIASES[key] ?? key];
-  if (!load) return null;
-  const tree = (await load()).parse(code);
-  const out: [string, string][] = [];
+/** The code as lines of spans `[text, classes]`, `tok-*` classes from lezer; null for an unknown language. */
+export async function highlightLines(code: string, lang: string): Promise<[string, string][][] | null> {
+  const known = languageOf(lang);
+  if (!known) return null;
+  const tree = (await grammar(known)).language.parser.parse(code);
+  const out: [string, string][][] = [[]];
   highlightCode(
     code,
     tree,
-    classHighlighter,
-    (text, cls) => out.push([text, cls]),
-    () => out.push(["\n", ""]),
+    HIGHLIGHTERS,
+    (text, cls) => out[out.length - 1]?.push([text, cls]),
+    () => out.push([]),
   );
   return out;
+}
+
+/** The code as spans of `[text, classes]`, its line breaks as `["\n", ""]`; null for an unknown language. */
+export async function highlight(code: string, lang: string): Promise<[string, string][] | null> {
+  const lines = await highlightLines(code, lang);
+  return lines && lines.flatMap((l, i) => (i ? [["\n", ""] as [string, string], ...l] : l));
 }
