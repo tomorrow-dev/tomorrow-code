@@ -10,10 +10,11 @@ import {
   undoDepth,
 } from "@codemirror/commands";
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
-import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { createEffect, onCleanup, onMount, Show } from "solid-js";
+import { grammar, languageOfPath } from "../../core/languages";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
@@ -60,18 +61,6 @@ const style = HighlightStyle.define([
   { tag: tags.inserted, color: "var(--ok)" },
   { tag: [tags.deleted, tags.invalid], color: "var(--bad)" },
 ]);
-
-/** A language is its own chunk: the editor loads fast, the grammar of the open file follows. */
-const LANGUAGES: Record<string, () => Promise<Extension>> = {
-  rust: async () => (await import("@codemirror/lang-rust")).rust(),
-  markdown: async () => (await import("@codemirror/lang-markdown")).markdown(),
-  json: async () => (await import("@codemirror/lang-json")).json(),
-  typescript: async () =>
-    (await import("@codemirror/lang-javascript")).javascript({
-      typescript: true,
-      jsx: true,
-    }),
-};
 
 const copy = (text: string) =>
   void navigator.clipboard?.writeText(text).then(() => toast(t("session.insp.copied")));
@@ -170,9 +159,9 @@ export default function Editor(props: {
       }),
     });
     props.onCursor(1, 1);
-    void LANGUAGES[props.buffer.language]?.().then((ext) =>
-      view?.dispatch({ effects: language.reconfigure(ext) }),
-    );
+    // A grammar is its own chunk: the editor loads fast, the grammar of the open file follows.
+    const lang = languageOfPath(props.path);
+    if (lang) void grammar(lang).then((ext) => view?.dispatch({ effects: language.reconfigure(ext) }));
   });
   createEffect(() => {
     const at = props.at;
