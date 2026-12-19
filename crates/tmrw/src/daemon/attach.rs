@@ -25,6 +25,46 @@ pub async fn run(
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> i32 {
+    attach(paths, args, out, err, false).await
+}
+
+/// Attaches the terminal that launched the session (`tmrw` with the daemon at hand): it says
+/// nothing of the attach, and nothing when the session ends, whose screen said its last line.
+pub(crate) async fn run_launched(
+    paths: &DaemonPaths,
+    args: TargetArgs,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> i32 {
+    attach(paths, args, out, err, true).await
+}
+
+/// `bytes` without the detach request of the worker: what is replayed to the next attach must not
+/// let it go at once.
+pub(super) fn without_detach(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    match find(bytes, tmrw_tui::DETACH_REQUEST) {
+        None => std::borrow::Cow::Borrowed(bytes),
+        Some(_) => {
+            let mut kept = bytes.to_vec();
+            while let Some(at) = find(&kept, tmrw_tui::DETACH_REQUEST) {
+                kept.drain(at..at + tmrw_tui::DETACH_REQUEST.len());
+            }
+            std::borrow::Cow::Owned(kept)
+        }
+    }
+}
+
+fn find(bytes: &[u8], needle: &[u8]) -> Option<usize> {
+    bytes.windows(needle.len()).position(|window| window == needle)
+}
+
+async fn attach(
+    paths: &DaemonPaths,
+    args: TargetArgs,
+    out: &mut impl Write,
+    err: &mut impl Write,
+    launched: bool,
+) -> i32 {
     if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
         let _ = writeln!(err, "Error: attach needs a terminal.");
         return 1;
@@ -58,21 +98,23 @@ pub async fn run(
         );
         return 1;
     }
-    if card["state"] == "starting" {
+    if card["state"] == "starting" && !launched {
         let _ = writeln!(
             err,
             "Session is starting, showing its transcript until then"
         );
     }
-    let _ = writeln!(
-        err,
-        "Attached to {} ({}){}. Ctrl+Z to detach.",
+    if !launched {
+        let _ = writeln!(
+            err,
+            "Attached to {} ({}){}. Ctrl+Z to detach.",
         short(&id),
         card["name"].as_str().unwrap_or_default(),
         paths
             .host()
             .map_or_else(String::new, |host| format!(" on {host}"))
-    );
+        );
+    }
     let (mut read, mut write) = client.into_stream();
     let raw = RawMode::enter();
     let mut stdin = tokio::io::stdin();
@@ -85,8 +127,14 @@ pub async fn run(
             output = read.read(&mut shown) => match output {
                 Ok(0) | Err(_) => break false,
                 Ok(count) => {
-                    if stdout.write_all(&shown[..count]).await.is_err() || stdout.flush().await.is_err() {
+                    // The worker lets this terminal go (`/background`, leaving with work in flight).
+                    let request = find(&shown[..count], tmrw_tui::DETACH_REQUEST);
+                    let end = request.unwrap_or(count);
+                    if stdout.write_all(&shown[..end]).await.is_err() || stdout.flush().await.is_err() {
                         break false;
+                    }
+                    if request.is_some() {
+                        break true;
                     }
                 }
             },
@@ -124,6 +172,8 @@ pub async fn run(
             out,
             "\nDetached. The session keeps running: tmrw attach {short}"
         )
+    } else if launched {
+        Ok(())
     } else {
         writeln!(
             out,

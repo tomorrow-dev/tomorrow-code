@@ -284,6 +284,79 @@ pub async fn background(
     0
 }
 
+/// `tmrw` in a terminal, the daemon at hand: the session runs in a worker of the daemon and this
+/// terminal attaches to it, so that closing the terminal leaves it running. A session that runs
+/// already is attached again (`-c`, `--resume <id>`). `None` when this terminal runs the session
+/// itself: options a worker does not take, no daemon to be had, nothing to continue.
+pub async fn attached(
+    cli: &Cli,
+    dirs: &tmrw_config::Dirs,
+    paths: &DaemonPaths,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> Option<i32> {
+    if !runs_attached(cli) || worker_env().is_err() {
+        return None;
+    }
+    let resume = match (&cli.resume, cli.continue_session) {
+        (Some(id), _) => Some(id.clone()),
+        (None, true) => {
+            let cwd = std::env::current_dir().ok()?;
+            let latest = tmrw_store::Journal::open(dirs.journal())
+                .and_then(|journal| journal.latest_session(&cwd.to_string_lossy()))
+                .ok()
+                .flatten()?;
+            Some(latest)
+        }
+        (None, false) => None,
+    };
+    if resume
+        .as_deref()
+        .is_some_and(|id| crate::teleport::frozen(dirs, id).is_some())
+    {
+        return None;
+    }
+    let mut client = ensure(paths).await.ok()?;
+    if let Some(running) = match &resume {
+        Some(id) => running_ids(&mut client, id).await,
+        None => None,
+    } {
+        let args = TargetArgs {
+            target: running,
+            remote: None,
+        };
+        return Some(super::attach::run(paths, args, out, err).await);
+    }
+    let started = start_on(&mut client, cli, resume.as_deref(), true, err, false).await;
+    Some(match started {
+        Ok(Started { id, .. }) => {
+            let args = TargetArgs {
+                target: id,
+                remote: None,
+            };
+            super::attach::run_launched(paths, args, out, err).await
+        }
+        Err(code) => code,
+    })
+}
+
+/// Whether the session of `cli` can run in a worker that this terminal attaches to: a terminal
+/// session, not already a worker, with no option the worker would not keep (a worktree, tmux, the
+/// session picker, a PR, a fork, a teleport, another folder).
+fn runs_attached(cli: &Cli) -> bool {
+    std::io::stdin().is_terminal()
+        && std::io::stdout().is_terminal()
+        && std::env::var_os("TMRW_JOB_ID").is_none()
+        && !(cli.print || cli.bg || cli.no_daemon || cli.desktop || cli.fork_session)
+        && cli.host.is_none()
+        && cli.teleport.is_none()
+        && cli.worktree.is_none()
+        && cli.tmux.is_none()
+        && cli.cd.is_none()
+        && cli.from_pr.is_none()
+        && cli.resume.as_deref() != Some("")
+}
+
 /// `tmrw --host <host> [prompt]` in a terminal: the session starts on the host through the
 /// daemon, as `--bg` starts it, and this terminal attaches to it there (here when the route is
 /// this machine).
@@ -326,7 +399,6 @@ async fn start(
         let _ = writeln!(err, "Error: --bg cannot be used with -p or --continue.");
         return Err(1);
     }
-    let prompt = cli.prompt.clone().or_else(|| piped_prompt(err));
     let mut client = match ensure(paths).await {
         Ok(client) => client,
         Err(message) => {
@@ -334,13 +406,27 @@ async fn start(
             return Err(1);
         }
     };
-    let (id, resume_from) = match cli.resume.as_deref() {
+    start_on(&mut client, cli, cli.resume.as_deref(), false, err, always).await
+}
+
+/// Starts the session of `cli`, resuming `resume`, in a worker of the daemon of `client`: on
+/// this machine when `here`, else on the host the router chose.
+async fn start_on(
+    client: &mut Client,
+    cli: &Cli,
+    resume: Option<&str>,
+    here: bool,
+    err: &mut impl Write,
+    always: bool,
+) -> Result<Started, i32> {
+    let prompt = cli.prompt.clone().or_else(|| piped_prompt(err));
+    let (id, resume_from) = match resume {
         Some("") => {
             let _ = writeln!(err, "Error: --bg --resume needs the id of a session.");
             return Err(1);
         }
         Some(from) => {
-            let running = running_ids(&mut client, from).await;
+            let running = running_ids(client, from).await;
             let copy = running.is_some();
             let from = running.unwrap_or_else(|| from.to_owned());
             if copy {
@@ -381,7 +467,8 @@ async fn start(
     // A new session goes where the router says, shown before it starts; a resumed one stays here.
     let host = match &launch.resume_from {
         Some(_) => None,
-        None => match route(&mut client, &launch.cwd, cli.host.as_deref()).await {
+        None if here => None,
+        None => match route(client, &launch.cwd, cli.host.as_deref()).await {
             Ok((host, line)) => {
                 let host = Some(host).filter(|host| host != crate::projects::LOCAL);
                 if always || host.is_some() {

@@ -150,7 +150,11 @@ async fn drive<W: Write>(
             .write(terminal.backend_mut(), &app.header().cwd)?;
         app.write_attention(terminal.backend_mut())?;
         if app.should_quit() {
-            return Ok(());
+            if !app.detaches() {
+                return Ok(());
+            }
+            terminal.backend_mut().write_all(crate::host::DETACH_REQUEST)?;
+            terminal.backend_mut().flush()?;
         }
         let mut commands = Vec::new();
         tokio::select! {

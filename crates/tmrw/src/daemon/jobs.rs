@@ -875,7 +875,7 @@ impl Jobs {
         } = adopted;
         let pty = Pty::from_master(master)?;
         let mut ring = Ring::default();
-        ring.push(&replay);
+        ring.push(&super::attach::without_detach(&replay));
         let ring = Arc::new(Mutex::new(ring));
         let (output, _) = broadcast::channel(256);
         let reading = pty.clone();
@@ -889,7 +889,7 @@ impl Jobs {
                 ring_for_reader
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .push(&buf[..read]);
+                    .push(&super::attach::without_detach(&buf[..read]));
                 let _ = output_for_reader.send(Arc::from(&buf[..read]));
             }
         });
