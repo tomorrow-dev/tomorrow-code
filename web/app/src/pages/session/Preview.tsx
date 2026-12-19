@@ -4,6 +4,7 @@ import { t } from "../../i18n";
 import { http } from "../../net";
 import { createResource } from "../../resource";
 import { Icon } from "../../shell/Icon";
+import { litLines, Toks } from "./Markdown";
 
 async function load(path: string): Promise<FilePreview | null> {
   const res = await http(`/api/preview?path=${encodeURIComponent(path)}`);
@@ -13,7 +14,7 @@ async function load(path: string): Promise<FilePreview | null> {
 const KEYWORDS =
   /\b(fn|let|mut|match|return|impl|pub|for|in|crate|Some|None|Ok|Err|const|import|export|from|if|else)\b/g;
 
-/** One line, its comment and its keywords marked; the rest stays plain text. */
+/** One line, its comment and its keywords marked, for a file no grammar colors; the rest stays plain text. */
 function Line(props: { text: string }) {
   const cut = () => {
     const i = props.text.indexOf("//");
@@ -33,6 +34,10 @@ function Line(props: { text: string }) {
 /** The file as a session changed it: read-only, the touched lines marked. */
 export default function Preview(props: { path: string; onClose: () => void }) {
   const [file] = createResource(() => props.path, load);
+  const lit = litLines(
+    () => props.path,
+    () => file()?.lines ?? null,
+  );
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
   onMount(() => document.addEventListener("keydown", keys));
   onCleanup(() => document.removeEventListener("keydown", keys));
@@ -60,7 +65,15 @@ export default function Preview(props: { path: string; onClose: () => void }) {
               return (
                 <div class={`l ${file()?.changed.includes(n()) ? "chg" : ""}`}>
                   <i>{n()}</i>
-                  <span>{text ? <Line text={text} /> : " "}</span>
+                  <span>
+                    {text ? (
+                      <Show when={lit()?.[i()]} fallback={<Line text={text} />}>
+                        {(s) => <Toks spans={s()} text={text} />}
+                      </Show>
+                    ) : (
+                      " "
+                    )}
+                  </span>
                 </div>
               );
             }}

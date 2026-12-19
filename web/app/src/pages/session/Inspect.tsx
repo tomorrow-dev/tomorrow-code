@@ -12,7 +12,7 @@ import { Proofs, splitPrompt, Unverified, unverifiedTodo } from "./Feed";
 import { spent, subscribed } from "./Foot";
 import { Markdown } from "./Markdown";
 import { Rich } from "./Rich";
-import { Part, splitSides } from "./Step";
+import { Part, Split } from "./Step";
 
 export type Overlay = "inspect" | "plan" | "review" | "rewind";
 
@@ -239,7 +239,6 @@ function Review(props: { d: SessionDetail; turn: number; onClose: () => void }) 
                   <For each={f.hunks}>
                     {(h, n) => {
                       const hunk = h as Extract<typeof h, { part: "diff" }>;
-                      const [l, r] = splitSides(hunk.lines);
                       return (
                         <>
                           <div class="insp-hunk">
@@ -248,15 +247,7 @@ function Review(props: { d: SessionDetail; turn: number; onClose: () => void }) 
                               {t("session.review.revert_hunk")}
                             </button>
                           </div>
-                          <div class="split">
-                            <For each={[l, r]}>
-                              {(side) => (
-                                <div>
-                                  <For each={side}>{([c, h2]) => <span class={c}>{h2}</span>}</For>
-                                </div>
-                              )}
-                            </For>
-                          </div>
+                          <Split lines={hunk.lines} path={f.path} />
                         </>
                       );
                     }}

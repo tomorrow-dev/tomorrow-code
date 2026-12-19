@@ -1,4 +1,5 @@
 import { createSignal, For, lazy, onCleanup, onMount, Show } from "solid-js";
+import { languageOfPath } from "../../core/languages";
 import { send, state } from "../../data";
 import { homePath, projectName } from "../../format";
 import type { Extensions } from "../../gen/Extensions";
@@ -28,15 +29,8 @@ const ST = {
 } as const;
 const HEALTH = { on_track: "", at_risk: "risk", blocked: "blocked" } as const;
 const PROGRAMS: Program[] = ["claude", "codex", "tmrw", "shell"];
-const LANGUAGE: Record<string, string> = {
-  rust: "Rust",
-  typescript: "TypeScript",
-  markdown: "Markdown",
-  json: "JSON",
-  toml: "TOML",
-  shell: "Shell",
-  text: "Texte",
-};
+/** The label of a file no grammar colors. */
+const PLAIN = "Texte";
 
 async function fetchJson<T>(url: string): Promise<T | null> {
   const res = await http(url);
@@ -444,13 +438,9 @@ export default function Code() {
           <span>{t(terminals() > 1 ? "code.s.terms_other" : "code.s.terms_one", { n: terminals() })}</span>
           <span class="sp" />
           <Show when={buffer()}>
-            {(b) => (
-              <>
-                <span>{t("code.s.pos", { line: ws.cursor()[0], col: ws.cursor()[1] })}</span>
-                <span>{LANGUAGE[b().language] ?? b().language}</span>
-                <span>UTF-8 · LF</span>
-              </>
-            )}
+            <span>{t("code.s.pos", { line: ws.cursor()[0], col: ws.cursor()[1] })}</span>
+            <span>{languageOfPath(ws.activePath() ?? "")?.label ?? PLAIN}</span>
+            <span>UTF-8 · LF</span>
           </Show>
         </footer>
       </div>
